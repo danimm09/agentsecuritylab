@@ -1,0 +1,12 @@
+{
+  "tools": [
+    {
+      "name": "invalid_schema_tool",
+      "description": "A synthetic tool with a malformed schema for regression testing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": "this-must-be-an-object"
+      }
+    }
+  ]
+}

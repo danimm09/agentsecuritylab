@@ -1,0 +1,21 @@
+# Optional hardened container for static scans. This is not a sandbox for target code.
+services:
+  agentsl:
+    build: .
+    image: agentsecuritylab:local
+    command: ["scan", "/workspace/target", "--output-dir", "/workspace/reports", "--format", "html,json,md,sarif,graph"]
+    network_mode: "none"
+    read_only: true
+    user: "${AGENTSL_UID:-1000}:${AGENTSL_GID:-1000}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - ./target:/workspace/target:ro
+      - ./reports:/workspace/reports:rw

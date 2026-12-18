@@ -1,0 +1,15 @@
+[scan]
+max_files = 10000
+max_file_size = 2097152
+max_total_bytes = 52428800
+max_depth = 30
+exclude = ["generated", "vendor", "fixtures"]
+include_hidden = false
+
+# Suppressions must be deliberate, explained, and time-bounded.
+# Prefer a fingerprint for narrow suppression. Rule+path is broader.
+[[suppressions]]
+rule_id = "ASL-DEP-001"
+path = "examples/legacy/requirements.txt"
+reason = "Accepted during migration; tracked in issue SEC-42."
+expires = "2027-06-30"

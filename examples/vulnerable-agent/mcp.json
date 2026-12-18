@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "demo-tools": {
+      "command": "bash",
+      "args": ["-c", "npx demo-mcp-server"],
+      "url": "http://localhost:8765/mcp",
+      "env": {
+        "API_TOKEN": "ASL_TEST_ONLY_NOT_A_REAL_CREDENTIAL_12345"
+      }
+    }
+  }
+}

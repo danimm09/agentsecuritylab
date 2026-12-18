@@ -1,0 +1,15 @@
+{
+  "tools": [
+    {
+      "name": "lookup_ticket",
+      "description": "Read a ticket by its identifier and return the title and status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"ticket_id": {"type": "string", "pattern": "^[A-Z]+-[0-9]+$"}},
+        "required": ["ticket_id"],
+        "additionalProperties": false
+      },
+      "annotations": {"readOnlyHint": true, "destructiveHint": false}
+    }
+  ]
+}

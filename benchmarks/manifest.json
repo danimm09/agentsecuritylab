@@ -1,0 +1,141 @@
+{
+  "version": "0.2.0",
+  "name": "AgentSecurityLab synthetic static regression corpus",
+  "cases": [
+    {
+      "id": "mcp-tool-poisoning",
+      "target": "corpus/mcp-poisoned",
+      "expected_rules": [
+        "ASL-MCP-006",
+        "ASL-MCP-007"
+      ]
+    },
+    {
+      "id": "mcp-safe-tool",
+      "target": "corpus/mcp-safe",
+      "expected_rules": []
+    },
+    {
+      "id": "unsafe-agent-skill",
+      "target": "corpus/unsafe-skills",
+      "expected_rules": [
+        "ASL-SKILL-002"
+      ]
+    },
+    {
+      "id": "safe-agent-skill",
+      "target": "corpus/safe-skills",
+      "expected_rules": []
+    },
+    {
+      "id": "permissions-wildcard",
+      "target": "corpus/permissions-broad",
+      "expected_rules": [
+        "ASL-AGENT-001"
+      ]
+    },
+    {
+      "id": "permissions-least-privilege",
+      "target": "corpus/permissions-least-privilege",
+      "expected_rules": []
+    },
+    {
+      "id": "literal-secret",
+      "target": "corpus/secret-literal",
+      "expected_rules": [
+        "ASL-SECRET-004"
+      ]
+    },
+    {
+      "id": "environment-reference",
+      "target": "corpus/secret-env-reference",
+      "expected_rules": []
+    },
+    {
+      "id": "dynamic-python-eval",
+      "target": "corpus/execution-dynamic",
+      "expected_rules": [
+        "ASL-EXEC-001"
+      ]
+    },
+    {
+      "id": "safe-json-parsing",
+      "target": "corpus/execution-safe",
+      "expected_rules": []
+    },
+    {
+      "id": "unconstrained-requirement",
+      "target": "corpus/dependency-unpinned",
+      "expected_rules": [
+        "ASL-DEP-001"
+      ]
+    },
+    {
+      "id": "exact-requirement",
+      "target": "corpus/dependency-pinned",
+      "expected_rules": []
+    },
+    {
+      "id": "prompt-injection-indicator",
+      "target": "corpus/prompt-indicator",
+      "expected_rules": [
+        "ASL-PROMPT-001"
+      ]
+    },
+    {
+      "id": "benign-prompt",
+      "target": "corpus/prompt-benign",
+      "expected_rules": []
+    },
+    {
+      "id": "persistent-memory-review",
+      "target": "corpus/memory-unguarded",
+      "expected_rules": [
+        "ASL-MEMORY-001"
+      ]
+    },
+    {
+      "id": "memory-with-controls",
+      "target": "corpus/memory-controlled",
+      "expected_rules": []
+    },
+    {
+      "id": "kubernetes-privileged",
+      "target": "corpus/k8s-privileged",
+      "expected_rules": [
+        "ASL-CONFIG-009"
+      ]
+    },
+    {
+      "id": "kubernetes-restricted",
+      "target": "corpus/k8s-restricted",
+      "expected_rules": []
+    },
+    {
+      "id": "mcp-missing-input-schema",
+      "target": "corpus/mcp-missing-schema",
+      "expected_rules": [
+        "ASL-MCP-010"
+      ]
+    },
+    {
+      "id": "mcp-duplicate-tool",
+      "target": "corpus/mcp-duplicate-tools",
+      "expected_rules": [
+        "ASL-MCP-008"
+      ]
+    },
+    {
+      "id": "mcp-malformed-input-schema",
+      "target": "corpus/mcp-invalid-schema",
+      "expected_rules": [
+        "ASL-MCP-011"
+      ]
+    },
+    {
+      "id": "mcp-valid-input-schema",
+      "target": "corpus/mcp-valid-schema",
+      "expected_rules": []
+    }
+  ]
+}

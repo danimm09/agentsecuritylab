@@ -1,0 +1,4 @@
+{
+  "agent": "demo-agent",
+  "permissions": ["*", "shell", "filesystem", "network"]
+}

@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/danimm09/agentsecuritylab/blob/main/schemas/scan-report.schema.json",
+  "title": "AgentSecurityLab Scan Report",
+  "description": "Versioned JSON scan report. Consumers must check schema_version and preserve unrecognized optional fields.",
+  "type": "object",
+  "required": ["schema_version", "metadata", "findings"],
+  "properties": {
+    "schema_version": {"type": "string", "enum": ["1.0", "1.1", "1.2"]},
+    "metadata": {
+      "type": "object",
+      "required": ["target"],
+      "properties": {
+        "target": {"type": "string", "maxLength": 20000},
+        "started_at": {"type": "string", "maxLength": 20000},
+        "completed_at": {"type": "string", "maxLength": 20000},
+        "agentsl_version": {"type": "string", "maxLength": 20000},
+        "scan_mode": {"type": "string", "maxLength": 20000}
+      },
+      "additionalProperties": true
+    },
+    "summary": {"type": "object"},
+    "score": {
+      "type": "object",
+      "properties": {
+        "value": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+        "coverage_percent": {"type": "number", "minimum": 0, "maximum": 100},
+        "label": {"type": "string"},
+        "methodology": {"type": "string"},
+        "coverage_note": {"type": "string"},
+        "assessed_categories": {"type": "array", "items": {"type": "string"}, "maxItems": 100},
+        "unassessed_categories": {"type": "array", "items": {"type": "string"}, "maxItems": 100},
+        "category_scores": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 100}},
+        "category_weights": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 100}},
+        "severity_penalties": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 100}}
+      },
+      "additionalProperties": true
+    },
+    "discovered_assets": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string", "maxLength": 20000}, "maxItems": 100000}},
+    "capability_graph": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array", "maxItems": 100000,
+          "items": {
+            "type": "object", "required": ["id", "type", "label", "attributes"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "maxLength": 20000},
+              "type": {"type": "string", "maxLength": 20000},
+              "label": {"type": "string", "maxLength": 20000},
+              "source": {"type": ["string", "null"], "maxLength": 20000},
+              "attributes": {"type": "object", "additionalProperties": {"type": ["string", "boolean", "integer", "number"]}}
+            },
+            "additionalProperties": true
+          }
+        },
+        "edges": {
+          "type": "array", "maxItems": 200000,
+          "items": {
+            "type": "object", "required": ["source", "target", "relationship"],
+            "properties": {
+              "source": {"type": "string", "maxLength": 20000},
+              "target": {"type": "string", "maxLength": 20000},
+              "relationship": {"type": "string", "maxLength": 20000}
+            },
+            "additionalProperties": true
+          }
+        },
+        "semantics": {"type": "string", "maxLength": 20000}
+      },
+      "additionalProperties": true
+    },
+    "components": {
+      "type": "array", "maxItems": 100000,
+      "items": {"type": "object", "additionalProperties": {"type": ["string", "boolean"]}}
+    },
+    "suppressed_findings": {
+      "type": "array", "maxItems": 100000,
+      "items": {
+        "type": "object", "required": ["finding", "reason"],
+        "properties": {
+          "finding": {"$ref": "#/$defs/finding"},
+          "reason": {"type": "string", "maxLength": 20000},
+          "expires": {"type": ["string", "null"], "maxLength": 20000},
+          "source": {"type": "string", "maxLength": 20000}
+        },
+        "additionalProperties": true
+      }
+    },
+    "analyzer_status": {
+      "type": "array", "maxItems": 1000,
+      "items": {
+        "type": "object", "required": ["name", "category", "status"],
+        "properties": {
+          "name": {"type": "string", "maxLength": 20000},
+          "category": {"type": "string", "maxLength": 20000},
+          "status": {"type": "string", "enum": ["completed", "not_assessed", "error", "skipped"]},
+          "files_examined": {"type": "integer", "minimum": 0},
+          "findings_count": {"type": "integer", "minimum": 0},
+          "message": {"type": "string", "maxLength": 20000},
+          "applicable": {"type": "boolean"},
+          "weight": {"type": "number", "minimum": 0, "maximum": 100}
+        },
+        "additionalProperties": true
+      }
+    },
+    "findings": {"type": "array", "maxItems": 100000, "items": {"$ref": "#/$defs/finding"}}
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["rule_id", "title", "description", "severity", "confidence", "category", "evidence", "impact", "remediation"],
+      "properties": {
+        "rule_id": {"type": "string", "maxLength": 20000},
+        "title": {"type": "string", "maxLength": 20000},
+        "description": {"type": "string", "maxLength": 20000},
+        "severity": {"type": "string", "enum": ["critical", "high", "medium", "low", "info", "unknown"]},
+        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+        "category": {"type": "string", "maxLength": 20000},
+        "file_path": {"type": ["string", "null"], "maxLength": 20000},
+        "line": {"type": ["integer", "null"], "minimum": 1},
+        "evidence": {"type": "string", "maxLength": 20000},
+        "impact": {"type": "string", "maxLength": 20000},
+        "remediation": {"type": "string", "maxLength": 20000},
+        "references": {"type": "array", "items": {"type": "string", "maxLength": 20000}, "maxItems": 100},
+        "fingerprint": {"type": "string", "maxLength": 20000},
+        "tags": {"type": "array", "items": {"type": "string", "maxLength": 20000}, "maxItems": 100}
+      },
+      "additionalProperties": true
+    }
+  }
+}

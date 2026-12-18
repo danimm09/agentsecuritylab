@@ -1,0 +1,6 @@
+{
+  "tools": [
+    {"name": "lookup", "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}},
+    {"name": "lookup", "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}}
+  ]
+}

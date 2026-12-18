@@ -1,0 +1,3 @@
+{
+  "tools": [{"name": "untyped", "description": "A tool without an input schema."}]
+}
