@@ -36,7 +36,7 @@ jobs:
       - name: Generate SHA-256 checksums
         run: cd dist && sha256sum *.whl *.tar.gz > SHA256SUMS.txt
       - name: Attach artifacts to GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: AgentSecurityLab ${{ github.ref_name }} — Alpha
           files: |
