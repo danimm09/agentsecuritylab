@@ -1,0 +1,11 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-worker
+spec:
+  template:
+    spec:
+      volumes:
+        - name: host-logs
+          hostPath:
+            path: /var/lib/kubelet

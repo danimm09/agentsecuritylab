@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">AgentSecurityLab</title>
+  <desc id="desc">Shield containing a network of connected nodes.</desc>
+  <defs>
+    <linearGradient id="g" x1="18" y1="10" x2="108" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#57D7E8"/>
+      <stop offset="1" stop-color="#3975E8"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 7 110 24v35c0 29-19 49-46 62C37 108 18 88 18 59V24L64 7Z" fill="#0B1426" stroke="url(#g)" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m64 32 23 14v27L64 87 41 73V46l23-14Z" fill="#142844" stroke="#78DCEB" stroke-width="3"/>
+  <path d="M64 32v55M41 46l46 27M87 46 41 73" fill="none" stroke="#4CB8D7" stroke-width="3"/>
+  <g fill="#E7FCFF" stroke="#2D8EC5" stroke-width="2">
+    <circle cx="64" cy="32" r="6"/><circle cx="41" cy="46" r="6"/><circle cx="87" cy="46" r="6"/>
+    <circle cx="41" cy="73" r="6"/><circle cx="87" cy="73" r="6"/><circle cx="64" cy="87" r="6"/>
+  </g>
+</svg>

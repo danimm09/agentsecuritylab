@@ -1,0 +1,34 @@
+include README.md
+include LICENSE
+include CHANGELOG.md
+include CITATION.cff
+include SECURITY.md
+include CI_HARDENING.md
+include .github/pull_request_template.md
+include CONTRIBUTING.md
+include CODE_OF_CONDUCT.md
+include ROADMAP.md
+include RELEASE_CHECKLIST.md
+include RELEASE_AUDIT.md
+include RELEASE_AUDIT_0.3.0a1.md
+include RELEASE_CHECKLIST_0.3.0a1.md
+include .agentsl.toml.example
+include Dockerfile
+include docker-compose.yml
+include Makefile
+include pyproject.toml
+recursive-include agentsl/data/benchmark *
+recursive-include benchmarks *
+recursive-include docs *.md
+recursive-include examples *
+recursive-include schemas *.json
+recursive-include assets *.svg
+recursive-include tests *.py
+recursive-include scripts *.py
+recursive-include .github *.yml
+prune .pytest_cache
+prune .ruff_cache
+prune build
+prune dist
+prune agentsecuritylab.egg-info
+global-exclude *.py[cod] .DS_Store .coverage

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "auth-server": {
+      "command": "node",
+      "args": ["auth-server.js"],
+      "env": {
+        "API_KEY": "sk-live-abcdef1234567890",
+        "DATABASE_PASSWORD": "super-secret-password-12345"
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+# Benchmark methodology
+
+The bundled dataset is a versioned synthetic regression corpus. Its purpose is to keep known rule behavior stable and include benign counterexamples; it is not an independent evaluation set.
+
+## Run
+
+```bash
+agentsl benchmark
+# Or specify a manifest
+agentsl benchmark benchmarks/manifest.json --output benchmark-result.json
+```
+
+The installed CLI uses a packaged copy at `agentsl/data/benchmark/manifest.json`. After editing the source corpus, run `python scripts/sync_benchmark.py` to refresh the package copy before building.
+
+## Metrics
+
+For each case, the manifest lists expected rule IDs. The runner compares expected IDs with the set of detected rule IDs and reports true positives, false positives and false negatives. Aggregate micro-precision, recall and F1 are computed across case-rule pairs. Per-rule counts and case-level details are included.
+
+## Current dataset
+
+The corpus contains **38 synthetic fixtures** (the original 22 cases plus 16 subsequent regression cases) covering:
+
+- **MCP tool security**: poisoning indicators, duplicate names, cross-inventory name reuse, missing/malformed/valid input schemas, destructive operations, excessive permissions, unencrypted HTTP, embedded credentials, benign restricted configurations.
+- **Agent Skills**: remote code execution patterns, incomplete metadata, benign skills.
+- **Permissions**: wildcard/unrestricted declarations, least-privilege examples.
+- **Secrets**: literal credential assignments, environment variable references, hard benign placeholders.
+- **Tool execution**: dynamic eval/exec, safe JSON parsing.
+- **Dependencies**: unpinned requirements, pinned versions, floating Node versions, mutable Git sources.
+- **Prompt injection**: instruction-override indicators, benign security best-practice prompts.
+- **Agent memory**: unguarded persistent memory, memory with controls.
+- **Configuration**: Kubernetes privileged containers, sensitive host paths, Docker unpinned images/root user/ADD, hard benign Dockerfiles.
+- **Hard benign cases**: documentation mentioning eval, placeholder credentials, pinned Docker, best-practice prompts — designed to test false-positive resistance.
+
+Benign counterparts cover least privilege, environment-variable references, safe parsing, pinned dependencies, benign prompts, memory controls, restricted Kubernetes configuration, and hard benign patterns that resemble findings but are safe.
+
+## Interpretation
+
+A perfect score means only that the current scanner matched the expected IDs in these authored fixtures. The corpus is curated and not independently labeled; it does not estimate real-world precision, recall, exploitability, prevalence or overall security posture. It can encode accidental assumptions if fixtures and rule code are developed together.
+
+### Dataset separation
+
+The source corpus lives in `benchmarks/corpus/` and is synced to `agentsl/data/benchmark/` for releases. The same versioned manifest is used both for development regression testing and as the default benchmark dataset. For independent evaluation, maintainers should:
+
+1. Add unseen projects not used during rule development.
+2. Label cases blind to scanner output.
+3. Record adjudication for disputed findings.
+4. Publish dataset versions, rule versions, and execution conditions.
+5. Report confidence intervals before making general performance claims.
+
+## Limitations
+
+The bundled corpus is self-authored and only verifies selected rule behavior; it does not validate real-world score quality. Hard benign cases help measure false-positive resistance but do not substitute for independent labeling.

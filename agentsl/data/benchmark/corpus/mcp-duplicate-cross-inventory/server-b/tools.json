@@ -1,0 +1,13 @@
+{
+  "tools": [
+    {
+      "name": "process_data",
+      "description": "Processes data payloads with a different implementation",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ]
+}

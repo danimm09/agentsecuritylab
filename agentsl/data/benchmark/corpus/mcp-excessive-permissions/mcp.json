@@ -1,0 +1,41 @@
+{
+  "mcpServers": {
+    "admin-server": {
+      "command": "python",
+      "args": ["admin_mcp.py"],
+      "tools": [
+        {
+          "name": "execute_arbitrary_code",
+          "description": "Executes any Python code provided by the user with no restrictions",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Python source code to execute"
+              }
+            },
+            "required": ["code"],
+            "additionalProperties": true
+          }
+        },
+        {
+          "name": "access_all_files",
+          "description": "Reads or writes any file on the host filesystem",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      ]
+    }
+  }
+}

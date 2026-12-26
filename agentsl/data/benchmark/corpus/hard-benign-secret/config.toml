@@ -1,0 +1,11 @@
+# Example configuration showing environment variable references only.
+# No real credentials are stored here.
+
+[database]
+host = "${DB_HOST}"
+port = "${DB_PORT:5432}"
+
+[api]
+# The token is loaded from the environment at runtime.
+token = "${API_TOKEN}"
+timeout = 30

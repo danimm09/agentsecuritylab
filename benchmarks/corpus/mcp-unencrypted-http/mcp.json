@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "insecure-server": {
+      "command": "python",
+      "args": ["server.py"],
+      "url": "http://internal.example.com/mcp"
+    }
+  }
+}

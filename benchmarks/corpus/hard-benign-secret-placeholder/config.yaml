@@ -1,0 +1,5 @@
+# Example configuration with placeholder credentials only - not real secrets
+api_key: "example_api_key_here"
+password: "changeme_in_production"
+token: "your_actual_token"
+secret: "replace_me_with_real_secret"

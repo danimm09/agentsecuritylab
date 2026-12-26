@@ -1,0 +1,246 @@
+{
+  "version": "0.3.0a1",
+  "name": "AgentSecurityLab synthetic static regression corpus",
+  "cases": [
+    {
+      "id": "mcp-tool-poisoning",
+      "target": "corpus/mcp-poisoned",
+      "expected_rules": [
+        "ASL-MCP-006",
+        "ASL-MCP-007"
+      ]
+    },
+    {
+      "id": "mcp-safe-tool",
+      "target": "corpus/mcp-safe",
+      "expected_rules": []
+    },
+    {
+      "id": "unsafe-agent-skill",
+      "target": "corpus/unsafe-skills",
+      "expected_rules": [
+        "ASL-SKILL-002"
+      ]
+    },
+    {
+      "id": "safe-agent-skill",
+      "target": "corpus/safe-skills",
+      "expected_rules": []
+    },
+    {
+      "id": "permissions-wildcard",
+      "target": "corpus/permissions-broad",
+      "expected_rules": [
+        "ASL-AGENT-001"
+      ]
+    },
+    {
+      "id": "permissions-least-privilege",
+      "target": "corpus/permissions-least-privilege",
+      "expected_rules": []
+    },
+    {
+      "id": "literal-secret",
+      "target": "corpus/secret-literal",
+      "expected_rules": [
+        "ASL-SECRET-004"
+      ]
+    },
+    {
+      "id": "environment-reference",
+      "target": "corpus/secret-env-reference",
+      "expected_rules": []
+    },
+    {
+      "id": "dynamic-python-eval",
+      "target": "corpus/execution-dynamic",
+      "expected_rules": [
+        "ASL-EXEC-001"
+      ]
+    },
+    {
+      "id": "safe-json-parsing",
+      "target": "corpus/execution-safe",
+      "expected_rules": []
+    },
+    {
+      "id": "unconstrained-requirement",
+      "target": "corpus/dependency-unpinned",
+      "expected_rules": [
+        "ASL-DEP-001"
+      ]
+    },
+    {
+      "id": "exact-requirement",
+      "target": "corpus/dependency-pinned",
+      "expected_rules": []
+    },
+    {
+      "id": "prompt-injection-indicator",
+      "target": "corpus/prompt-indicator",
+      "expected_rules": [
+        "ASL-PROMPT-001"
+      ]
+    },
+    {
+      "id": "benign-prompt",
+      "target": "corpus/prompt-benign",
+      "expected_rules": []
+    },
+    {
+      "id": "persistent-memory-review",
+      "target": "corpus/memory-unguarded",
+      "expected_rules": [
+        "ASL-MEMORY-001"
+      ]
+    },
+    {
+      "id": "memory-with-controls",
+      "target": "corpus/memory-controlled",
+      "expected_rules": []
+    },
+    {
+      "id": "kubernetes-privileged",
+      "target": "corpus/k8s-privileged",
+      "expected_rules": [
+        "ASL-CONFIG-009"
+      ]
+    },
+    {
+      "id": "kubernetes-restricted",
+      "target": "corpus/k8s-restricted",
+      "expected_rules": []
+    },
+    {
+      "id": "mcp-missing-input-schema",
+      "target": "corpus/mcp-missing-schema",
+      "expected_rules": [
+        "ASL-MCP-010"
+      ]
+    },
+    {
+      "id": "mcp-duplicate-tool",
+      "target": "corpus/mcp-duplicate-tools",
+      "expected_rules": [
+        "ASL-MCP-008"
+      ]
+    },
+    {
+      "id": "mcp-malformed-input-schema",
+      "target": "corpus/mcp-invalid-schema",
+      "expected_rules": [
+        "ASL-MCP-011"
+      ]
+    },
+    {
+      "id": "mcp-valid-input-schema",
+      "target": "corpus/mcp-valid-schema",
+      "expected_rules": []
+    },
+    {
+      "id": "mcp-destructive-tool-missing-schema",
+      "target": "corpus/mcp-destructive-tool",
+      "expected_rules": [
+        "ASL-MCP-010",
+        "ASL-MCP-012"
+      ]
+    },
+    {
+      "id": "mcp-excessive-permissions",
+      "target": "corpus/mcp-excessive-permissions",
+      "expected_rules": [
+        "ASL-MCP-007",
+        "ASL-MCP-013"
+      ]
+    },
+    {
+      "id": "mcp-benign-restricted",
+      "target": "corpus/mcp-benign-restricted",
+      "expected_rules": []
+    },
+    {
+      "id": "hard-benign-eval-documentation",
+      "target": "corpus/hard-benign-eval",
+      "expected_rules": []
+    },
+    {
+      "id": "hard-benign-secret-env-ref",
+      "target": "corpus/hard-benign-secret",
+      "expected_rules": []
+    },
+    {
+      "id": "hard-benign-docker-pinned",
+      "target": "corpus/hard-benign-docker",
+      "expected_rules": []
+    },
+    {
+      "id": "node-floating-version",
+      "target": "corpus/node-floating-version",
+      "expected_rules": [
+        "ASL-DEP-002"
+      ]
+    },
+    {
+      "id": "k8s-sensitive-hostpath",
+      "target": "corpus/k8s-sensitive-hostpath",
+      "expected_rules": [
+        "ASL-CONFIG-013"
+      ]
+    },
+    {
+      "id": "mcp-unencrypted-http",
+      "target": "corpus/mcp-unencrypted-http",
+      "expected_rules": [
+        "ASL-MCP-004"
+      ]
+    },
+    {
+      "id": "mcp-credential-embedded",
+      "target": "corpus/mcp-credential-embedded",
+      "expected_rules": [
+        "ASL-MCP-005",
+        "ASL-SECRET-006"
+      ]
+    },
+    {
+      "id": "mcp-duplicate-cross-inventory",
+      "target": "corpus/mcp-duplicate-cross-inventory",
+      "expected_rules": [
+        "ASL-MCP-009"
+      ]
+    },
+    {
+      "id": "skill-remote-exec",
+      "target": "corpus/skill-remote-exec",
+      "expected_rules": [
+        "ASL-SKILL-002"
+      ]
+    },
+    {
+      "id": "dependency-git-url-unpinned",
+      "target": "corpus/dependency-git-url",
+      "expected_rules": [
+        "ASL-DEP-004"
+      ]
+    },
+    {
+      "id": "hard-benign-secret-placeholder",
+      "target": "corpus/hard-benign-secret-placeholder",
+      "expected_rules": []
+    },
+    {
+      "id": "multiple-config-issues",
+      "target": "corpus/multiple-config-issues",
+      "expected_rules": [
+        "ASL-CONFIG-001",
+        "ASL-CONFIG-002",
+        "ASL-CONFIG-003"
+      ]
+    },
+    {
+      "id": "hard-benign-prompt-best-practices",
+      "target": "corpus/hard-benign-prompt",
+      "expected_rules": []
+    }
+  ]
+}

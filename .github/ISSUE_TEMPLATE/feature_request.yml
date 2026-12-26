@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement to detection quality or developer experience
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Security, false-positive and privacy considerations
+    validations:
+      required: true

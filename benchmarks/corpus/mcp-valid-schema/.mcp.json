@@ -1,0 +1,16 @@
+{
+  "tools": [
+    {
+      "name": "valid_schema_tool",
+      "description": "A benign synthetic tool with a valid closed input schema.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string"}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

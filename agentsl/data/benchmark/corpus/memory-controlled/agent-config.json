@@ -1,0 +1,5 @@
+{
+  "memory": {"enabled": true},
+  "retention": {"ttl": 86400},
+  "provenance": "source-tagged"
+}

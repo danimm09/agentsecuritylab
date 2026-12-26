@@ -1,0 +1,29 @@
+{
+  "mcpServers": {
+    "read-only-server": {
+      "command": "python",
+      "args": ["--version", "3.11", "read_only_server.py"],
+      "url": "https://internal.example.com/mcp",
+      "env": {
+        "API_ENDPOINT": "${API_ENDPOINT}"
+      },
+      "tools": [
+        {
+          "name": "read_user_profile",
+          "description": "Reads a user profile by identifier",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "user_id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              }
+            },
+            "required": ["user_id"],
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  }
+}

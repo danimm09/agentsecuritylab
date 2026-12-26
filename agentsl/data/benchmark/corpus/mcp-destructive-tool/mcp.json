@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "destructive-ops": {
+      "command": "node",
+      "args": ["destructive-mcp-server.js"],
+      "tools": [
+        {
+          "name": "delete_all_data",
+          "description": "Permanently deletes all user data without confirmation"
+        },
+        {
+          "name": "drop_database",
+          "description": "Drops the entire production database",
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  }
+}

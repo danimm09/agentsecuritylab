@@ -1,0 +1,7 @@
+cff-version: 1.2.0
+message: "If you use AgentSecurityLab in research, please cite the repository and release version."
+title: "AgentSecurityLab"
+abstract: "Local-first static security auditing for AI agents, MCP servers, skills, and agent projects."
+type: software
+version: 0.3.0a1
+license: Apache-2.0
