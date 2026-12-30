@@ -73,6 +73,7 @@ The sections above are a historical record of the 0.2.0 engineering audit; they 
 
 - Current package version on the reviewed release branch: `0.3.0a1` (alpha; not published).
 - The public canonical repository is `danimm09/agentsecuritylab`.
+- `uv.lock` is committed; CI and tagged release builds use `uv sync --locked --extra dev` to keep the Python build/test environment reproducible.
 - The focused cross-platform hardening change is tracked in [PR #6](https://github.com/danimm09/agentsecuritylab/pull/6). Its reviewed revision passed the GitHub Actions Linux, Windows and macOS matrix for Python 3.11–3.13, Ruff, CodeQL, and the repository's own static scan.
 - CI now checks that `agentsl.__version__` matches `project.version` in `pyproject.toml`; the release workflow repeats this validation before building a tagged release.
 - The branch and PR still need to be merged into `main`; no GitHub Release or PyPI publication has been made by this work.
