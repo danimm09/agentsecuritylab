@@ -7,6 +7,7 @@ Current candidate: `0.3.0a1`, as declared in `pyproject.toml` and `agentsl.__ver
 ## Verified on the review branch
 
 - [x] Canonical public repository is `danimm09/agentsecuritylab`.
+- [x] `uv.lock` generated from `pyproject.toml`; CI and tagged release builds use `uv sync --locked --extra dev`.
 - [x] Apache-2.0 license, security policy, contribution guide, code of conduct, and issue templates are present.
 - [x] Cross-platform GitHub Actions matrix passed on Ubuntu, Windows, and macOS with Python 3.11–3.13 for the reviewed PR revision.
 - [x] Ruff, CodeQL, package build/smoke test, synthetic benchmark, and the repository self-scan passed on the reviewed PR revision.
