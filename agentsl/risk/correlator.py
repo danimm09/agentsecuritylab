@@ -1,5 +1,4 @@
 """Conservative co-location review signals; never infer project-wide attack paths."""
-from __future__ import annotations
 
 
 SIGNAL_RULES = [
