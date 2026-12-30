@@ -39,7 +39,8 @@ jobs:
       - name: Install test and release tooling
         run: python -m pip install -e ".[dev]" build
       - name: Verify installed version matches release metadata
-        run: python -c "import pathlib,tomllib,agentsl; declared=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version']; assert agentsl.__version__ == declared, f'package={declared}, module={agentsl.__version__}'; print(f'Release version consistent: {declared}')"
+        run: |
+          python -c "import pathlib,tomllib,agentsl; declared=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version']; assert agentsl.__version__ == declared, ('package', declared, 'module', agentsl.__version__); print('Release version consistent:', declared)"
       - name: Run release test suite and coverage gate
         run: python -m pytest -vv --cov=agentsl --cov-report=term-missing --cov-fail-under=75
       - name: Run synthetic regression benchmark
