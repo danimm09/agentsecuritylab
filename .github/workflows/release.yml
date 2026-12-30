@@ -47,6 +47,8 @@ jobs:
         run: python -m agentsl benchmark
       - name: Run static lint
         run: ruff check --output-format=github agentsl tests
+      - name: Audit Python dependencies
+        run: pip-audit
       - name: Build source and wheel distributions
         run: python -m build
       - name: Smoke-test wheel in a clean environment
