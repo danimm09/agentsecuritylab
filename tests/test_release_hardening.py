@@ -649,7 +649,7 @@ def test_requirements_include_outside_scan_root_marks_incomplete(tmp_path):
     ("token", "expected_rule"),
     [
         ("xoxb-123456789012345678901234", "ASL-SECRET-008"),
-        ("sk_live_TEST_MOCK_NOT_A_REAL_KEY", "ASL-SECRET-009"),
+        ("sk_live_" + "TESTMOCKNOTAREALKEY0123456789", "ASL-SECRET-009"),
         ("glpat-123456789012345678901234", "ASL-SECRET-010"),
         ("npm_123456789012345678901234567890123456", "ASL-SECRET-011"),
         ("pypi-123456789012345678901234567890123456789012345678", "ASL-SECRET-012"),
