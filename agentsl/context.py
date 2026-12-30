@@ -143,7 +143,7 @@ class ProjectContext:
                                 result = None
                             else:
                                 try:
-                                    result = raw.decode("utf-8", errors="strict")
+                                    result = raw.decode("utf-8", errors="strict").replace("\r\n", "\n").replace("\r", "\n")
                                 except UnicodeDecodeError:
                                     self._record_read_error(path, "text file is not valid UTF-8")
                                     result = None

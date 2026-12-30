@@ -34,9 +34,12 @@ AgentSecurityLab discovers agent-related assets and statically reviews supported
 
 ## Quick start
 
-Requires Python 3.11 or newer. The core package has no mandatory third-party runtime dependencies. Install the optional `yaml` extra (`python -m pip install -e ".[yaml]"`) for structured, safe YAML parsing of Compose and Kubernetes manifests; without it, bounded line-level heuristics are used.
+Requires Python 3.11 or newer. Clone the repository and install the optional `yaml` extra for structured, safe parsing of Compose and Kubernetes manifests. The core package itself has no mandatory third-party runtime dependencies; without the extra, bounded line-level heuristics are used for those YAML surfaces.
 
 ```bash
+git clone https://github.com/danimm09/agentsecuritylab.git
+cd agentsecuritylab
+
 python -m venv .venv
 
 # Windows PowerShell
@@ -45,9 +48,11 @@ python -m venv .venv
 # macOS / Linux
 # source .venv/bin/activate
 
-python -m pip install -e .
+python -m pip install -e ".[yaml]"
 agentsl --help
 ```
+
+For the core-only installation, use `python -m pip install -e .` instead. For development, install `python -m pip install -e ".[dev,yaml]"`.
 
 Run a local scan:
 
@@ -314,16 +319,14 @@ Read [SECURITY.md](SECURITY.md) and the [threat model](docs/threat-model.md) bef
 
 ## Development
 
+The repository pins its development and release toolchain in `uv.lock`. To reproduce CI:
+
 ```bash
-python -m pip install -e ".[dev]"
-ruff check agentsl tests
-python -m pytest --cov=agentsl --cov-report=term-missing --cov-fail-under=75
-agentsl benchmark
-python -m build
+uv sync --locked --extra dev
+uv run ruff check agentsl tests
+uv run python -m pytest --cov=agentsl --cov-report=term-missing --cov-fail-under=75
+uv run python -m agentsl benchmark
+uv build --sdist --wheel
 ```
 
-See the [architecture](docs/architecture/overview.md), [analyzer reference](docs/analyzers/overview.md), [scoring methodology](docs/scoring.md), [MCP integrity design](docs/mcp-tool-integrity.md), [report schema](docs/report-schema.md), [benchmark methodology](docs/benchmark.md), [threat model](docs/threat-model.md), [development guide](docs/development.md), and [roadmap](ROADMAP.md). The [0.2.0 release audit](RELEASE_AUDIT.md) is historical; the [0.3.0a1 local verification record](RELEASE_AUDIT_0.3.0a1.md) and [candidate release checklist](RELEASE_CHECKLIST_0.3.0a1.md) track this candidate.
-
-## License
-
-Apache License 2.0. See [LICENSE](LICENSE).
+For a pip-only environment, the development extra remains available with `python -m pip install -e ".[dev,yaml]"`.

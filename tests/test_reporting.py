@@ -24,9 +24,10 @@ def test_all_report_formats_are_written(tmp_path, repo_root):
 
 
 def test_html_escapes_untrusted_target_and_evidence(tmp_path):
-    target = tmp_path / '<script>alert("x")</script>'
-    target.mkdir(parents=True)
-    result = run_scan(target)
+    result = run_scan(tmp_path)
+    # Keep hostile input in report metadata rather than a filesystem path:
+    # Windows does not permit angle brackets or quotes in path components.
+    result.metadata.target = '<script>alert("x")</script>'
     rendered = render_html(result)
     assert '<script>alert("x")</script>' not in rendered
     assert "\\u003cscript\\u003e" in rendered

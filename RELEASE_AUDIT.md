@@ -65,3 +65,18 @@ The benchmark is synthetic, self-authored and deliberately small. Its precision/
 5. Publish as **AgentSecurityLab 0.2.0 Alpha**, retaining the limitations above. Do not market it as a stable security certification or a dynamic MCP testing platform.
 
 See [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) for the full publishing procedure.
+
+
+## Current repository status — 2026-12-30
+
+The sections above are a historical record of the 0.2.0 engineering audit; they are not the current release checklist or a claim that 0.2.0 was published.
+
+- Current package version on the reviewed release branch: `0.3.0a1` (alpha; not published).
+- The public canonical repository is `danimm09/agentsecuritylab`.
+- `uv.lock` is committed; CI and tagged release builds use `uv sync --locked --extra dev` to keep the Python build/test environment reproducible.
+- The focused cross-platform hardening change is tracked in [PR #6](https://github.com/danimm09/agentsecuritylab/pull/6). Its reviewed revision passed the GitHub Actions Linux, Windows and macOS matrix for Python 3.11–3.13, Ruff, CodeQL, and the repository's own static scan.
+- CI now checks that `agentsl.__version__` matches `project.version` in `pyproject.toml`; the release workflow repeats this validation before building a tagged release.
+- The branch and PR still need to be merged into `main`; no GitHub Release or PyPI publication has been made by this work.
+- Private vulnerability reporting, final repository settings, and a final release-tag review remain maintainer-side release gates.
+
+The synthetic benchmark remains a regression fixture, not an independently validated detection-accuracy study. No clean scan or score should be described as a security certification.

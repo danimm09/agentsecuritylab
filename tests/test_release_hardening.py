@@ -301,9 +301,10 @@ def test_skill_markdown_is_included_in_capability_inventory(tmp_path):
 
 
 def test_spdx_namespace_is_a_unique_uuid_urn(tmp_path):
+    from uuid import UUID
+
     from agentsl.models import ScanMetadata, ScanResult
     from agentsl.reporting import render_spdx
-    from uuid import UUID
 
     result = ScanResult(
         metadata=ScanMetadata(target=".", started_at="", completed_at="2026-12-18T00:00:00+00:00", agentsl_version="0.2.0"),
@@ -315,8 +316,8 @@ def test_spdx_namespace_is_a_unique_uuid_urn(tmp_path):
 
 
 def test_packaged_benchmark_manifest_is_present_for_installed_cli():
-    from agentsl.cli import build_parser
     from agentsl.benchmark import run_benchmark
+    from agentsl.cli import build_parser
 
     args = build_parser().parse_args(["benchmark"])
     assert args.manifest.is_file()
@@ -549,12 +550,13 @@ def test_benchmark_fails_when_a_fixture_scan_is_incomplete(tmp_path, monkeypatch
 
 def test_text_reads_are_cached_and_metrics_are_counted(tmp_path):
     source = tmp_path / "agent.py"
-    source.write_text("print('safe')\n", encoding="utf-8")
+    payload = b"print('safe')\n"
+    source.write_bytes(payload)
     context = discover_project(tmp_path)
-    assert context.read_text(source) == "print('safe')\n"
-    assert context.read_text(source) == "print('safe')\n"
+    assert context.read_text(source) == payload.decode("utf-8")
+    assert context.read_text(source) == payload.decode("utf-8")
     assert context.files_read == 1
-    assert context.bytes_read == len("print('safe')\n".encode())
+    assert context.bytes_read == len(payload)
     assert context.read_error_count == 0
 
 
@@ -648,7 +650,7 @@ def test_requirements_include_outside_scan_root_marks_incomplete(tmp_path):
     ("token", "expected_rule"),
     [
         ("xoxb-123456789012345678901234", "ASL-SECRET-008"),
-        ("sk_live_TEST_MOCK_NOT_A_REAL_KEY", "ASL-SECRET-009"),
+        ("sk_live_" + "TESTMOCKNOTAREALKEY0123456789", "ASL-SECRET-009"),
         ("glpat-123456789012345678901234", "ASL-SECRET-010"),
         ("npm_123456789012345678901234567890123456", "ASL-SECRET-011"),
         ("pypi-123456789012345678901234567890123456789012345678", "ASL-SECRET-012"),
@@ -848,8 +850,8 @@ def test_duplicate_pnpm_lock_yaml_keys_mark_dependency_scan_incomplete(tmp_path)
 
 
 def test_score_coverage_band_prevents_unqualified_high_score(repo_root):
-    from agentsl.scoring import calculate_score
     from agentsl.models import AnalyzerStatus
+    from agentsl.scoring import calculate_score
 
     statuses = [
         AnalyzerStatus(name="MCP", category="mcp_security", status="completed", applicable=True, weight=20),
