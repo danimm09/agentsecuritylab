@@ -3,6 +3,16 @@
 All notable changes to AgentSecurityLab are documented here.
 
 ## [Unreleased]
+## [Unreleased]
+
+### Fixed
+- Normalize scanned UTF-8 newlines so file metrics and evidence locations remain stable across operating systems.
+- Keep HTML escaping tests portable on Windows and avoid embedding credential-shaped test fixtures as literal source strings.
+- Enforce equality between `pyproject.toml` package metadata and `agentsl.__version__` in CI and tagged release builds.
+
+### Documentation
+- Update the quick start to clone the canonical repository and install the optional YAML parser extra for full Compose/Kubernetes parsing.
+- Add an explicit 0.3.0a1 alpha checklist; retain the old 0.2.0 audit as historical engineering evidence.
 
 ### Added
 - Strict JSON duplicate-key and non-standard-constant rejection across supported project configuration, reports, baselines, and benchmark inputs.
