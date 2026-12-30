@@ -301,9 +301,10 @@ def test_skill_markdown_is_included_in_capability_inventory(tmp_path):
 
 
 def test_spdx_namespace_is_a_unique_uuid_urn(tmp_path):
+    from uuid import UUID
+
     from agentsl.models import ScanMetadata, ScanResult
     from agentsl.reporting import render_spdx
-    from uuid import UUID
 
     result = ScanResult(
         metadata=ScanMetadata(target=".", started_at="", completed_at="2026-12-18T00:00:00+00:00", agentsl_version="0.2.0"),
@@ -315,8 +316,8 @@ def test_spdx_namespace_is_a_unique_uuid_urn(tmp_path):
 
 
 def test_packaged_benchmark_manifest_is_present_for_installed_cli():
-    from agentsl.cli import build_parser
     from agentsl.benchmark import run_benchmark
+    from agentsl.cli import build_parser
 
     args = build_parser().parse_args(["benchmark"])
     assert args.manifest.is_file()
@@ -848,8 +849,8 @@ def test_duplicate_pnpm_lock_yaml_keys_mark_dependency_scan_incomplete(tmp_path)
 
 
 def test_score_coverage_band_prevents_unqualified_high_score(repo_root):
-    from agentsl.scoring import calculate_score
     from agentsl.models import AnalyzerStatus
+    from agentsl.scoring import calculate_score
 
     statuses = [
         AnalyzerStatus(name="MCP", category="mcp_security", status="completed", applicable=True, weight=20),
