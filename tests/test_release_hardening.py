@@ -550,12 +550,13 @@ def test_benchmark_fails_when_a_fixture_scan_is_incomplete(tmp_path, monkeypatch
 
 def test_text_reads_are_cached_and_metrics_are_counted(tmp_path):
     source = tmp_path / "agent.py"
-    source.write_text("print('safe')\n", encoding="utf-8")
+    payload = b"print('safe')\n"
+    source.write_bytes(payload)
     context = discover_project(tmp_path)
-    assert context.read_text(source) == "print('safe')\n"
-    assert context.read_text(source) == "print('safe')\n"
+    assert context.read_text(source) == payload.decode("utf-8")
+    assert context.read_text(source) == payload.decode("utf-8")
     assert context.files_read == 1
-    assert context.bytes_read == len("print('safe')\n".encode())
+    assert context.bytes_read == len(payload)
     assert context.read_error_count == 0
 
 
