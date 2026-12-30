@@ -1,44 +1,34 @@
-# Public release checklist — AgentSecurityLab 0.2.0
+# Release checklist — AgentSecurityLab 0.3.0a1 (alpha)
 
-This checklist is for publishing the repository as an **alpha**. It does not imply that a GitHub or PyPI release has already been published.
+Current candidate: `0.3.0a1`, as declared in `pyproject.toml` and `agentsl.__version__`.
 
-## Before pushing the repository
+**Release state:** public source repository; no GitHub Release or PyPI publication has been created.
 
-- [ ] Confirm the GitHub repository slug and update `project.urls`, badges and SARIF `informationUri` if it differs from `danimm09/agentsecuritylab`.
-- [ ] Review the entire source tree for personal data, private endpoints, real credentials, customer code and generated reports.
-- [ ] Run `python -m pip install -e ".[dev]"` and `ruff check agentsl tests`.
-- [ ] Run `python -m pytest --cov=agentsl --cov-report=term-missing --cov-fail-under=75` (the current suite).
-- [ ] Review `RELEASE_AUDIT.md` and confirm all environment-specific checks are complete in GitHub CI.
-- [ ] Run `agentsl benchmark` and review case-level output, not only aggregate metrics.
-- [ ] Install the built wheel in a clean virtual environment and run `agentsl --version` and `agentsl benchmark` outside the source checkout.
-- [ ] Validate an example JSON report against `schemas/scan-report.schema.json`; verify Markdown and HTML reports handle hostile imported strings as text.
-- [ ] Review the HTML report locally and verify that untrusted report strings render as text.
-- [ ] Build and smoke-test the optional Docker image in an environment that supports Docker.
-- [ ] Review the limitations in `README.md`, `SECURITY.md`, the threat model and the analyzer reference.
-- [ ] Confirm the synthetic benchmark cases contain no real credentials and remain synchronized using `python scripts/sync_benchmark.py`.
+## Verified on the review branch
 
-## GitHub repository settings
+- [x] Canonical public repository is `danimm09/agentsecuritylab`.
+- [x] Apache-2.0 license, security policy, contribution guide, code of conduct, and issue templates are present.
+- [x] Cross-platform GitHub Actions matrix passed on Ubuntu, Windows, and macOS with Python 3.11–3.13 for the reviewed PR revision.
+- [x] Ruff, CodeQL, package build/smoke test, synthetic benchmark, and the repository self-scan passed on the reviewed PR revision.
+- [x] Release workflow checks that the tag matches `pyproject.toml` and that the installed module version matches package metadata.
+- [x] README and security policy explicitly describe static-analysis scope and limitations.
 
-- [ ] Set the repository description and topics: `ai-agents`, `mcp`, `security`, `static-analysis`, `python`, `agent-skills`.
-- [ ] Ensure `LICENSE`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md` and `SECURITY.md` are visible.
-- [ ] Enable private vulnerability reporting / security advisories where available.
-- [ ] Protect the default branch and require CI checks before merging.
-- [ ] Review GitHub Actions permissions and enable CodeQL alerts.
-- [ ] Verify the CI matrix across Python 3.11–3.13 on Linux, Windows and macOS.
-- [ ] Add a project website or documentation link only after one exists.
+## Required before merging and publishing
 
-## First public alpha release
+- [ ] Review the complete diff of [PR #6](https://github.com/danimm09/agentsecuritylab/pull/6), then merge it into `main` only while all required checks are green.
+- [ ] Inspect the final source tree and distributions for personal data, private endpoints, real credentials, customer code, and generated reports.
+- [ ] Enable GitHub private vulnerability reporting in repository Security settings and verify the reporting route.
+- [ ] Verify the actual tagged commit is the reviewed `main` commit and rerun CI, CodeQL, and the self-scan on that exact commit.
+- [ ] Review the built wheel, source distribution, and `SHA256SUMS.txt` from the tagged workflow.
+- [ ] Confirm package-name availability and provenance requirements before any optional PyPI publication.
 
-- [ ] Push the reviewed source to the confirmed GitHub repository.
-- [ ] Wait for CI and CodeQL to complete; resolve failures rather than bypassing them.
-- [ ] Create and push the annotated tag `v0.2.0` only after the release commit is final.
-- [ ] Review the generated wheel, source distribution and `SHA256SUMS.txt` attached by the release workflow.
-- [ ] Publish a GitHub Release titled `AgentSecurityLab 0.2.0 — Alpha` with the limitations and known gaps clearly stated.
-- [ ] Do not claim dynamic MCP testing, live server probing, complete taint analysis, independent benchmark validation or security certification.
-- [ ] Consider PyPI publication only after package metadata, name availability, provenance and release process have been reviewed.
+## First GitHub alpha release
 
-## Suggested release notes
+After every required item above is complete:
 
-AgentSecurityLab 0.2.0 is an alpha local-first static auditing tool for AI agent projects, MCP tool-definition exports, Agent Skills, permissions, secrets, selected dependencies, memory configuration and selected container/Kubernetes controls. It adds MCP definition integrity baselines, a static capability inventory, structured report validation, SARIF and SBOM exports, optional OSV lookups, reproducible synthetic fixtures and cross-platform CI.
+1. Confirm `pyproject.toml` and `agentsl.__version__` both say `0.3.0a1`.
+2. Create and push the annotated tag `v0.3.0a1`.
+3. Let `.github/workflows/release.yml` run its tests, benchmark, Ruff, wheel smoke test, and checksum generation.
+4. Review the generated GitHub prerelease and attached files.
 
-The release does not connect to live MCP servers, execute target agents, prove exploitability, establish effective runtime permissions, or provide a calibrated security score. Its benchmark is synthetic, self-authored and not independently validated.
+The release must be described as a **static-analysis alpha**. Do not claim live MCP probing, dynamic agent execution, complete taint analysis, independent benchmark validation, or security certification.
