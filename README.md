@@ -34,9 +34,12 @@ AgentSecurityLab discovers agent-related assets and statically reviews supported
 
 ## Quick start
 
-Requires Python 3.11 or newer. The core package has no mandatory third-party runtime dependencies. Install the optional `yaml` extra (`python -m pip install -e ".[yaml]"`) for structured, safe YAML parsing of Compose and Kubernetes manifests; without it, bounded line-level heuristics are used.
+Requires Python 3.11 or newer. Clone the repository and install the optional `yaml` extra for structured, safe parsing of Compose and Kubernetes manifests. The core package itself has no mandatory third-party runtime dependencies; without the extra, bounded line-level heuristics are used for those YAML surfaces.
 
 ```bash
+git clone https://github.com/danimm09/agentsecuritylab.git
+cd agentsecuritylab
+
 python -m venv .venv
 
 # Windows PowerShell
@@ -45,9 +48,11 @@ python -m venv .venv
 # macOS / Linux
 # source .venv/bin/activate
 
-python -m pip install -e .
+python -m pip install -e ".[yaml]"
 agentsl --help
 ```
+
+For the core-only installation, use `python -m pip install -e .` instead. For development, install `python -m pip install -e ".[dev,yaml]"`.
 
 Run a local scan:
 
