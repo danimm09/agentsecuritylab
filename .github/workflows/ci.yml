@@ -62,6 +62,9 @@ jobs:
       - name: Run cross-platform tests
         if: matrix.os != 'ubuntu-latest' || matrix.python-version != '3.13'
         run: python -m pytest -vv
+      - name: Audit Python dependencies
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        run: pip-audit
       - name: Run synthetic regression benchmark
         run: python -m agentsl benchmark
       - name: Verify module CLI entry point
