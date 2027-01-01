@@ -438,8 +438,9 @@ def _runner_package_is_unpinned(command: Any, args: list[Any]) -> bool:
     runner = None
     for index, token in enumerate(raw_tokens):
         executable = token.replace("\\", "/").rsplit("/", 1)[-1].lower()
-        if executable in {"npx", "npx.cmd", "pnpm", "pnpm.cmd", "bunx", "bunx.exe", "bunx.cmd", "uvx", "uvx.exe", "uvx.cmd"}:
-            runner_index, runner = index, executable
+        runner_name = executable.rsplit(".", 1)[0] if "." in executable else executable
+        if runner_name in {"npx", "pnpm", "bunx", "uvx"}:
+            runner_index, runner = index, runner_name
             break
     if runner_index is None:
         return False
