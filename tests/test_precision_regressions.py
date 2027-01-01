@@ -155,3 +155,56 @@ def test_nested_invalid_mcp_schema_is_rejected(tmp_path):
     )
     findings = MCPAnalyzer().run(discover_project(tmp_path)).findings
     assert any(item.rule_id == "ASL-MCP-011" for item in findings)
+
+
+
+def test_mcp_windows_cmd_shell_launcher_is_detected(tmp_path):
+    (tmp_path / "mcp.json").write_text(
+        json.dumps({"mcpServers": {"server": {"command": "cmd.exe", "args": ["/c", "whoami"]}}}),
+        encoding="utf-8",
+    )
+    findings = MCPAnalyzer().run(discover_project(tmp_path)).findings
+    assert any(item.rule_id == "ASL-MCP-002" for item in findings)
+
+
+def test_mcp_command_argument_mentioning_shell_is_not_a_shell_launcher(tmp_path):
+    (tmp_path / "mcp.json").write_text(
+        json.dumps({"mcpServers": {"server": {"command": "node", "args": ["-e", "console.log('bash -c')"]}}}),
+        encoding="utf-8",
+    )
+    findings = MCPAnalyzer().run(discover_project(tmp_path)).findings
+    assert not any(item.rule_id == "ASL-MCP-002" for item in findings)
+
+
+def test_mcp_malformed_endpoint_url_marks_analysis_incomplete(tmp_path):
+    (tmp_path / "mcp.json").write_text(
+        json.dumps({"mcpServers": {"server": {"url": "http://["}}}),
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    status = next(item for item in result.analyzer_status if item.name == "mcp-security")
+    assert status.status == "error"
+    assert result.score["assessment_state"] == "incomplete"
+
+
+def test_failed_analyzer_is_not_shown_as_assessed_in_category_breakdown():
+    from agentsl.models import AnalyzerStatus
+    from agentsl.scoring import calculate_score
+
+    statuses = [
+        AnalyzerStatus(name="Secrets", category="secrets_exposure", status="completed", applicable=True, weight=12),
+        AnalyzerStatus(name="Tool execution", category="tool_execution", status="error", applicable=True, weight=12),
+    ]
+    score = calculate_score([], statuses)
+    assert score["category_details"]["tool_execution"]["status"] == "error"
+    assert score["category_details"]["tool_execution"]["score"] is None
+    assert "tool_execution" in score["unassessed_categories"]
+
+
+def test_memory_control_in_parent_configuration_is_scoped_but_supported(tmp_path):
+    (tmp_path / "agent-config.json").write_text(
+        json.dumps({"memory": {"enabled": True}, "retention": {"ttl": 3600}, "provenance": "tagged"}),
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    assert not any(item.rule_id == "ASL-MEMORY-001" for item in result.findings)
