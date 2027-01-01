@@ -168,6 +168,17 @@ Suppressions must have a reason and future expiry. Review them periodically; do 
 
 A project may also define `[scan]` settings and `[[suppressions]]` in `.agentsl.toml`. See [`.agentsl.toml.example`](.agentsl.toml.example).
 
+## Policy-as-code CI gates
+
+Scan reports can be checked against a version-controlled TOML policy. This is separate from finding suppressions and does not change the report:
+
+```bash
+agentsl scan ./project --format json,sarif --output-dir ./security-report --allow-incomplete
+agentsl gate ./security-report/agentsl-report.json --policy ./examples/policy/strict.toml
+```
+
+The gate can enforce severity thresholds, minimum analyzer-category coverage, complete assessments, denied rule IDs and a maximum visible finding count. It returns a machine-readable JSON result and a CI exit code. See [policy-as-code documentation](docs/policy-as-code.md).
+
 ## Optional OSV advisory lookup
 
 The dependency analyzer inventories supported manifest/lockfile entries locally. To query OSV for exact versions, explicitly opt in:

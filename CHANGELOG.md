@@ -3,9 +3,12 @@
 All notable changes to AgentSecurityLab are documented here.
 
 ## [Unreleased]
-## [Unreleased]
 
 ### Fixed
+- Resolve Python execution calls by lexical scope and statically visible imports; distinguish object methods from builtins and report Python parse failures as incomplete coverage.
+- Include PEM/SSH private-key assets in default secret discovery and avoid suppressing real credentials merely because they contain placeholder substrings.
+- Scope agent-memory controls to their declaration, restrict root Skill asset ownership, and improve YAML/TOML permission and nested Kubernetes/Docker analysis.
+- Mark failed analyzer categories as incomplete and preserve MCP package-runner and inventory precision for scoped npm packages.
 - Normalize scanned UTF-8 newlines so file metrics and evidence locations remain stable across operating systems.
 - Keep HTML escaping tests portable on Windows and avoid embedding credential-shaped test fixtures as literal source strings.
 - Enforce equality between `pyproject.toml` package metadata and `agentsl.__version__` in CI and tagged release builds.
@@ -15,6 +18,9 @@ All notable changes to AgentSecurityLab are documented here.
 - Add an explicit 0.3.0a1 alpha checklist; retain the old 0.2.0 audit as historical engineering evidence.
 
 ### Added
+- Report-level policy-as-code gate via `agentsl gate`, with TOML severity, coverage, completeness, denied-rule and finding-count checks.
+- Source-linked capability graph coverage for structured JSON/YAML/TOML permission declarations, stable MCP tool-definition IDs, and Skill asset relationships.
+- MCP hidden-Unicode metadata detection and bounded structural JSON Schema traversal.
 - Strict JSON duplicate-key and non-standard-constant rejection across supported project configuration, reports, baselines, and benchmark inputs.
 - Dependency inventory for pnpm, Yarn, and Bun text lockfiles, plus bounded local requirements includes and capped, time-budgeted OSV batches.
 - Per-scan bounded file-read and derived-inventory caches, explicit read/symlink diagnostics, and analyzer-level parse diagnostics.

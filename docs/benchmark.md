@@ -14,28 +14,28 @@ The installed CLI uses a packaged copy at `agentsl/data/benchmark/manifest.json`
 
 ## Metrics
 
-For each case, the manifest lists expected rule IDs. The runner compares expected IDs with the set of detected rule IDs and reports true positives, false positives and false negatives. Aggregate micro-precision, recall and F1 are computed across case-rule pairs. Per-rule counts and case-level details are included.
+For each case, the manifest lists expected rule IDs. The runner compares expected IDs with the set of detected rule IDs and reports true positives, false positives and false negatives across case-rule pairs. It also reports how many registered rules have a positive fixture and lists rules without one. Cases that intentionally test malformed input may declare `expected_incomplete: true` and their exact `expected_analyzer_errors`; this checks that parsing failures are surfaced rather than hidden. An unexpected incomplete result still fails the benchmark.
 
 ## Current dataset
 
-The corpus contains **38 synthetic fixtures** (the original 22 cases plus 16 subsequent regression cases) covering:
+The corpus contains **48 synthetic fixtures** (the original 22 cases, subsequent regression cases, and nine rule-coverage cases) covering:
 
-- **MCP tool security**: poisoning indicators, duplicate names, cross-inventory name reuse, missing/malformed/valid input schemas, destructive operations, excessive permissions, unencrypted HTTP, embedded credentials, benign restricted configurations.
+- **MCP tool security**: malformed JSON, shell launchers, unpinned package runners, hidden Unicode metadata and instruction-override indicators, duplicate names, cross-inventory name reuse, missing/malformed/valid input schemas, destructive operations, excessive permissions, unencrypted HTTP, embedded credentials, benign restricted configurations.
 - **Agent Skills**: remote code execution patterns, incomplete metadata, benign skills.
-- **Permissions**: wildcard/unrestricted declarations, least-privilege examples.
+- **Permissions**: wildcard/unrestricted declarations, sensitive filesystem/shell/network grants, least-privilege examples.
 - **Secrets**: literal credential assignments, environment variable references, hard benign placeholders.
-- **Tool execution**: dynamic eval/exec, safe JSON parsing.
+- **Tool execution**: Python eval/exec, OS and subprocess calls, pickle deserialization, JavaScript eval/child-process/VM APIs, safe JSON parsing.
 - **Dependencies**: unpinned requirements, pinned versions, floating Node versions, mutable Git sources.
 - **Prompt injection**: instruction-override indicators, benign security best-practice prompts.
 - **Agent memory**: unguarded persistent memory, memory with controls.
-- **Configuration**: Kubernetes privileged containers, sensitive host paths, Docker unpinned images/root user/ADD, hard benign Dockerfiles.
+- **Configuration**: Compose privileged mode, host networking, all capabilities, Docker socket and unconfined profiles; Kubernetes privilege escalation, root context, host networking and unconfined seccomp; Docker unpinned images/root user/ADD and hard benign Dockerfiles.
 - **Hard benign cases**: documentation mentioning eval, placeholder credentials, pinned Docker, best-practice prompts — designed to test false-positive resistance.
 
 Benign counterparts cover least privilege, environment-variable references, safe parsing, pinned dependencies, benign prompts, memory controls, restricted Kubernetes configuration, and hard benign patterns that resemble findings but are safe.
 
 ## Interpretation
 
-A perfect score means only that the current scanner matched the expected IDs in these authored fixtures. The corpus is curated and not independently labeled; it does not estimate real-world precision, recall, exploitability, prevalence or overall security posture. It can encode accidental assumptions if fixtures and rule code are developed together.
+A positive-fixture rule-coverage figure describes which rule IDs have at least one authored positive example; it is not the fraction of all possible behaviors tested. The OSV-backed dependency finding is exercised separately with a mocked advisory response rather than a network-dependent fixture. Secret-pattern variants are also exercised by unit tests using generated synthetic values. A perfect score means only that the current scanner matched the expected IDs in these authored fixtures. The corpus is curated and not independently labeled; it does not estimate real-world precision, recall, exploitability, prevalence or overall security posture. It can encode accidental assumptions if fixtures and rule code are developed together.
 
 ### Dataset separation
 

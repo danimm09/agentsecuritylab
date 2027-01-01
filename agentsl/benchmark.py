@@ -28,6 +28,7 @@ def run_benchmark(manifest_path: Path) -> dict:
     version, name = manifest.get("version"), manifest.get("name")
     if not isinstance(version, str) or not version or not isinstance(name, str) or not name:
         raise ValueError("Benchmark manifest requires non-empty string version and name")
+
     base = manifest_path.resolve().parent
     tp = fp = fn = 0
     details = []
@@ -43,17 +44,37 @@ def run_benchmark(manifest_path: Path) -> dict:
         if not isinstance(case_id, str) or not case_id or case_id in seen_ids:
             raise ValueError(f"Benchmark case {index} has a missing or duplicate id")
         seen_ids.add(case_id)
+
         target_path = PurePosixPath(case["target"].replace("\\", "/"))
         if target_path.is_absolute() or ".." in target_path.parts:
             raise ValueError(f"Benchmark case {case_id} target must be a safe relative path")
         expected_raw = case.get("expected_rules", [])
-        if not isinstance(expected_raw, list) or any(not isinstance(rule, str) or rule not in RULE_BY_ID for rule in expected_raw):
+        if (
+            not isinstance(expected_raw, list)
+            or any(not isinstance(rule, str) or rule not in RULE_BY_ID for rule in expected_raw)
+        ):
             raise ValueError(f"Benchmark case {case_id} expected_rules must contain known rule IDs")
         if len(set(expected_raw)) != len(expected_raw):
             raise ValueError(f"Benchmark case {case_id} contains duplicate expected rule IDs")
+
+        expected_incomplete = case.get("expected_incomplete", False)
+        if not isinstance(expected_incomplete, bool):
+            raise ValueError(f"Benchmark case {case_id} expected_incomplete must be a boolean")
+        expected_errors_raw = case.get("expected_analyzer_errors", [])
+        if (
+            not isinstance(expected_errors_raw, list)
+            or any(not isinstance(item, str) or not item for item in expected_errors_raw)
+            or len(set(expected_errors_raw)) != len(expected_errors_raw)
+        ):
+            raise ValueError(f"Benchmark case {case_id} expected_analyzer_errors must be unique non-empty strings")
+        expected_errors = sorted(expected_errors_raw)
+        if expected_errors and not expected_incomplete:
+            raise ValueError(f"Benchmark case {case_id} expects analyzer errors but not an incomplete assessment")
+
         target = (base / Path(*target_path.parts)).resolve()
         if base not in target.parents or not target.is_dir():
             raise ValueError(f"Benchmark case {case_id} target is missing or escapes the benchmark directory")
+
         expected = set(expected_raw)
         result = run_scan(target)
         actual = {finding.rule_id for finding in result.findings}
@@ -69,20 +90,27 @@ def run_benchmark(manifest_path: Path) -> dict:
                 metrics["fp"] += 1
             else:
                 metrics["fn"] += 1
-        analyzer_errors = [status.name for status in result.analyzer_status if status.status == "error"]
+
+        analyzer_errors = sorted(status.name for status in result.analyzer_status if status.status == "error")
         discovery = result.summary.get("discovery", {})
         discovery_truncated = bool(discovery.get("truncated")) if isinstance(discovery, dict) else False
         discovery_errors = bool(result.summary.get("discovery_errors")) or bool(result.summary.get("read_errors"))
         discovery_info = result.summary.get("discovery", {})
         symlinks_skipped = bool(discovery_info.get("symlinks_skipped")) if isinstance(discovery_info, dict) else False
         assessment_incomplete = result.score.get("assessment_state") == "incomplete"
-        is_incomplete = bool(analyzer_errors or discovery_truncated or discovery_errors or symlinks_skipped or assessment_incomplete)
-        if analyzer_errors:
+        is_incomplete = bool(
+            analyzer_errors or discovery_truncated or discovery_errors or symlinks_skipped or assessment_incomplete
+        )
+        analyzer_errors_match = analyzer_errors == expected_errors
+        incomplete_state_match = is_incomplete == expected_incomplete
+
+        if not analyzer_errors_match:
             analyzer_error_cases.append(case_id)
-        if is_incomplete:
+        if not incomplete_state_match:
             incomplete_cases.append(case_id)
         if case_fp or case_fn:
             mismatch_cases.append(case_id)
+
         details.append({
             "id": case_id,
             "expected_rules": sorted(expected),
@@ -90,16 +118,26 @@ def run_benchmark(manifest_path: Path) -> dict:
             "true_positive": case_tp,
             "false_positive": case_fp,
             "false_negative": case_fn,
+            "expected_analyzer_errors": expected_errors,
             "analyzer_errors": analyzer_errors,
+            "analyzer_errors_match": analyzer_errors_match,
+            "expected_incomplete": expected_incomplete,
+            "assessment_incomplete": assessment_incomplete,
+            "incomplete": is_incomplete,
+            "incomplete_state_match": incomplete_state_match,
             "discovery_truncated": discovery_truncated,
             "discovery_errors": discovery_errors,
             "symlinks_skipped": symlinks_skipped,
-            "assessment_incomplete": assessment_incomplete,
-            "ok": not (case_fp or case_fn or is_incomplete),
+            "ok": not (case_fp or case_fn or not analyzer_errors_match or not incomplete_state_match),
         })
+
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    positive_rules = sorted({
+        rule for case in details for rule in case["expected_rules"]
+    })
+    uncovered_rules = sorted(set(RULE_BY_ID) - set(positive_rules))
     return {
         "ok": not (analyzer_error_cases or incomplete_cases or mismatch_cases),
         "analyzer_error_cases": analyzer_error_cases,
@@ -108,13 +146,26 @@ def run_benchmark(manifest_path: Path) -> dict:
         "benchmark_version": version,
         "dataset": name,
         "case_count": len(details),
-        "micro": {"true_positive": tp, "false_positive": fp, "false_negative": fn,
-                  "precision": round(precision, 4), "recall": round(recall, 4), "f1": round(f1, 4)},
+        "rule_coverage": {
+            "registered_rules": len(RULE_BY_ID),
+            "rules_with_positive_fixtures": len(positive_rules),
+            "rules_without_positive_fixtures": uncovered_rules,
+        },
+        "micro": {
+            "true_positive": tp,
+            "false_positive": fp,
+            "false_negative": fn,
+            "precision": round(precision, 4),
+            "recall": round(recall, 4),
+            "f1": round(f1, 4),
+        },
         "by_rule": by_rule,
         "cases": details,
         "limitations": (
             "Synthetic, self-authored regression corpus designed to test known rules and benign counterexamples. "
-            "Metrics measure only these fixtures; the corpus is small and curated, is not independently labeled, "
-            "and is not an estimate of real-world precision, recall, exploitability or security posture."
+            "Metrics measure only these fixtures; the corpus is curated and not independently labeled. "
+            "Rules without positive fixtures are listed explicitly. External-data rules such as OSV are validated "
+            "separately with mocked integration tests. This is not an estimate of real-world precision, "
+            "recall, exploitability or security posture."
         ),
     }

@@ -21,6 +21,16 @@ agentsl scan examples/vulnerable-agent --output-dir .demo-report
 python -m build
 ```
 
+## Policy gate smoke test
+
+The bundled `examples/vulnerable-agent` is intentionally non-compliant. After scanning it, the strict policy gate should return exit code `1`:
+
+```bash
+agentsl gate .demo-report/agentsl-report.json --policy examples/policy/strict.toml
+```
+
+This is an expected negative test, not a check that should be added to a green-only local verification script.
+
 ## Engineering expectations
 
 - Add a positive fixture for each new rule and at least one benign counterexample.
