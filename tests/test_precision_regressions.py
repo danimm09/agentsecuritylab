@@ -208,3 +208,51 @@ def test_memory_control_in_parent_configuration_is_scoped_but_supported(tmp_path
     )
     result = run_scan(tmp_path)
     assert not any(item.rule_id == "ASL-MEMORY-001" for item in result.findings)
+
+
+
+def test_permissions_yaml_wildcard_is_detected(tmp_path):
+    (tmp_path / "agent-permissions.yaml").write_text(
+        "permissions:\n  - '*'\n",
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    assert any(item.rule_id == "ASL-AGENT-001" for item in result.findings)
+
+
+def test_permissions_toml_shell_capability_is_detected(tmp_path):
+    (tmp_path / "agent-config.toml").write_text(
+        "[agent]\ncapabilities = [\"shell\"]\n",
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    assert any(item.rule_id == "ASL-AGENT-003" for item in result.findings)
+
+
+def test_duplicate_yaml_permission_keys_mark_analysis_incomplete(tmp_path):
+    (tmp_path / "agent-config.yaml").write_text(
+        "permissions: ['read']\npermissions: ['*']\n",
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    status = next(item for item in result.analyzer_status if item.name == "agent-permissions")
+    assert status.status == "error"
+    assert result.score["assessment_state"] == "incomplete"
+
+
+def test_python_dotted_os_import_does_not_hide_os_system(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "import os.path\nos.system(command)\n",
+        encoding="utf-8",
+    )
+    findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
+    assert any(item.rule_id == "ASL-EXEC-003" for item in findings)
+
+
+def test_disabled_yaml_memory_is_not_reported_as_persistent(tmp_path):
+    (tmp_path / "agent-memory.yaml").write_text(
+        "memory:\n  enabled: false\n",
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    assert not any(item.rule_id == "ASL-MEMORY-001" for item in result.findings)
