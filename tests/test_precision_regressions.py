@@ -296,3 +296,59 @@ def test_yaml_memory_object_accepts_its_own_nested_controls(tmp_path):
     )
     result = run_scan(tmp_path)
     assert not any(item.rule_id == "ASL-MEMORY-001" for item in result.findings)
+
+
+
+def test_builtin_eval_detection_is_scoped_per_function(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "def accepts_callback(eval):\n"
+        "    return eval(user_input)\n"
+        "\n"
+        "def dynamic_code():\n"
+        "    return eval(user_input)\n",
+        encoding="utf-8",
+    )
+    findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
+    eval_findings = [item for item in findings if item.rule_id == "ASL-EXEC-001"]
+    assert len(eval_findings) == 1
+    assert eval_findings[0].line == 6
+
+
+def test_local_eval_assignment_does_not_hide_builtin_in_other_scope(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "def custom_eval(eval):\n"
+        "    return eval(user_input)\n"
+        "\n"
+        "def dynamic_code():\n"
+        "    return eval(user_input)\n",
+        encoding="utf-8",
+    )
+    findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
+    assert sum(item.rule_id == "ASL-EXEC-001" for item in findings) == 1
+
+
+def test_function_local_subprocess_import_does_not_leak_to_module_scope(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "def uses_process():\n"
+        "    import subprocess as sp\n"
+        "    sp.run(command, shell=True)\n"
+        "\n"
+        "sp.run(command, shell=True)\n",
+        encoding="utf-8",
+    )
+    findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
+    subprocess_findings = [item for item in findings if item.rule_id == "ASL-EXEC-009"]
+    assert len(subprocess_findings) == 1
+    assert subprocess_findings[0].line == 3
+
+
+def test_module_import_alias_is_visible_inside_function(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "import subprocess as sp\n"
+        "\n"
+        "def uses_process():\n"
+        "    sp.run(command, shell=True)\n",
+        encoding="utf-8",
+    )
+    findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
+    assert any(item.rule_id == "ASL-EXEC-009" and item.line == 4 for item in findings)
