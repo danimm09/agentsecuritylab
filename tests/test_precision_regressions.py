@@ -1,6 +1,7 @@
 import json
 
 from agentsl.analyzers.mcp import MCPAnalyzer
+from agentsl.analyzers.permissions import PermissionAnalyzer
 from agentsl.analyzers.tool_execution import ToolExecutionAnalyzer
 from agentsl.context import discover_project
 from agentsl.engine import run_scan
