@@ -70,7 +70,7 @@ Upload \`security-report/\` as an artifact even when the gate fails, so reviewer
 
 ## Suppressions and visibility
 
-The gate evaluates findings that remain visible in the report. Properly baselined/suppressed findings are excluded from severity, rule-deny and maximum-finding checks, but the result reports the count of suppressed findings. Suppressions should continue to carry a reason and expiry; a policy file is not a replacement for suppression review.
+The gate evaluates findings that remain visible in the report. Properly baselined/suppressed findings are excluded from severity, rule-deny and maximum-finding checks, and the result reports the count of suppressed findings. Set `max_suppressed_findings = 0` to reject suppressions, as the repository self-scan does. Suppressions should continue to carry a reason and expiry; a policy file is not a replacement for suppression review.
 
 ## Limitations
 
