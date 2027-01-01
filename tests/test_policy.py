@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -112,7 +113,7 @@ def test_policy_loader_accepts_valid_toml_and_normalizes_rule_ids(tmp_path):
         ('[policy]\ndeny_rules = ["ASL-NOT-REAL-999"]\n', "unknown rule ID"),
         ('[policy]\nmax_findings = -1\n', "max_findings"),
         ('[policy]\nunknown_setting = true\n', "Unknown policy setting"),
-        ('[scan]\nmax_files = 100\n', "only a [policy] table"),
+        ('[scan]\nmax_files = 100\n', re.escape("only a [policy] table")),
     ],
 )
 def test_policy_loader_rejects_invalid_or_unknown_settings(tmp_path, contents, message):
