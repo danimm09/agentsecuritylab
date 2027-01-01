@@ -2,104 +2,215 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import tomllib
+from pathlib import Path
+from typing import Any
 
 from agentsl.analyzers.mcp import extract_tool_definitions
+from agentsl.analyzers.permissions import PERMISSION_KEYS, _flatten_values
+from agentsl.context import ProjectContext
 from agentsl.json_utils import strict_json_loads
 
-PERMISSION_KEYS = {"permissions", "allowed_tools", "allowlist", "capabilities", "scopes"}
 MCP_FILENAMES = {
     "mcp.json", "mcp_config.json", "claude_desktop_config.json",
     "cline_mcp_settings.json", "mcp-tools.json", "tools.json",
 }
+STRUCTURED_SUFFIXES = {".json", ".toml", ".yaml", ".yml"}
+SKILL_SUPPORT_DIRS = {"scripts", "references", "assets"}
 
 
-def build_capability_graph(context) -> dict:
+def build_capability_graph(context: ProjectContext) -> dict:
     nodes: list[dict] = []
     edges: list[dict] = []
-    seen: set[str] = set()
+    seen_nodes: set[str] = set()
+    seen_edges: set[tuple[str, str, str]] = set()
 
-    def add_node(node_id: str, kind: str, label: str, source: str | None = None, attributes: dict | None = None):
-        if node_id not in seen:
-            seen.add(node_id)
-            nodes.append({"id": node_id, "type": kind, "label": label[:160], "source": source, "attributes": attributes or {}})
+    def add_node(
+        node_id: str,
+        kind: str,
+        label: str,
+        source: str | None = None,
+        attributes: dict | None = None,
+    ):
+        if node_id not in seen_nodes:
+            seen_nodes.add(node_id)
+            nodes.append({
+                "id": node_id,
+                "type": kind,
+                "label": label[:160],
+                "source": source,
+                "attributes": attributes or {},
+            })
+
+    def add_edge(source: str, target: str, relationship: str):
+        key = (source, target, relationship)
+        if key not in seen_edges:
+            seen_edges.add(key)
+            edges.append({"source": source, "target": target, "relationship": relationship})
+
+    skill_roots = {
+        path.parent for path in context.files if path.name.lower() == "skill.md"
+    }
 
     for path in context.files:
         rel = context.relative(path)
         low = rel.lower()
-        if path.name.lower() in MCP_FILENAMES or "mcp" in path.name.lower():
-            text = context.read_text(path)
-            if text:
-                try:
-                    data = strict_json_loads(text)
-                except (json.JSONDecodeError, ValueError):
-                    data = None
-                if isinstance(data, dict):
-                    servers = _find_servers(data)
-                    is_named_mcp = path.name.lower() in MCP_FILENAMES or "mcp" in path.name.lower()
-                    tools = extract_tool_definitions(data, allow_top_level=is_named_mcp)
-                    if servers:
-                        config_id = f"mcp-config:{rel}"
-                        add_node(config_id, "mcp_config", path.name, rel)
-                        for server_name, config in servers:
-                            server_id = f"mcp-server:{rel}:{server_name}"
-                            transport = "http" if isinstance(config, dict) and config.get("url") else "stdio"
-                            add_node(server_id, "mcp_server", str(server_name), rel, {"declared_transport": transport})
-                            edges.append({"source": config_id, "target": server_id, "relationship": "declares"})
-                    if tools:
-                        inventory_id = f"mcp-tool-inventory:{rel}"
-                        add_node(inventory_id, "mcp_tool_inventory", path.name, rel)
-                        for index, tool in enumerate(tools):
-                            tool_name = str(tool.get("name", "unnamed"))
-                            tool_id = f"mcp-tool:{rel}:{index}:{tool_name}"
-                            add_node(tool_id, "mcp_tool", tool_name, rel, {"definition_index": index})
-                            edges.append({"source": inventory_id, "target": tool_id, "relationship": "contains_definition"})
-        if path.suffix.lower() == ".json":
-            text = context.read_text(path)
-            if text:
-                try:
-                    data = strict_json_loads(text)
-                except (json.JSONDecodeError, ValueError):
-                    data = None
-                declarations = _find_permission_declarations(data)
-                if declarations:
-                    asset_id = f"agent-asset:{rel}"
-                    if asset_id not in seen:
-                        add_node(asset_id, "config_asset", path.name, rel)
-                    for field_path, field_name, capability_values in declarations:
-                        for index, value in enumerate(capability_values):
-                            permission_id = f"permission:{rel}:{field_path}:{index}:{value}"
-                            add_node(
-                                permission_id,
-                                "permission_declaration",
-                                value,
-                                rel,
-                                {"field": field_name, "declaration_path": field_path},
-                            )
-                            edges.append({
-                                "source": asset_id,
-                                "target": permission_id,
-                                "relationship": "declares_capability",
-                            })
-        if path.name.lower() == "skill.md":
+        name = path.name.lower()
+
+        if name in MCP_FILENAMES or "mcp" in name:
+            data = _read_json(context, path)
+            if isinstance(data, dict):
+                servers = _find_servers(data)
+                is_named_mcp = name in MCP_FILENAMES or "mcp" in name
+                tools = extract_tool_definitions(data, allow_top_level=is_named_mcp)
+
+                config_id = None
+                if servers:
+                    config_id = f"mcp-config:{rel}"
+                    add_node(config_id, "mcp_config", path.name, rel)
+
+                server_ids = {}
+                for server_name, config in servers:
+                    server_hash = _stable_hash(str(server_name))[:16]
+                    server_id = f"mcp-server:{rel}:{server_hash}"
+                    server_ids[str(server_name)] = server_id
+                    transport = (
+                        "http" if isinstance(config, dict) and config.get("url")
+                        else "stdio"
+                    )
+                    add_node(
+                        server_id, "mcp_server", str(server_name), rel,
+                        {"declared_transport": transport},
+                    )
+                    if config_id:
+                        add_edge(config_id, server_id, "declares")
+
+                if tools:
+                    inventory_id = f"mcp-tool-inventory:{rel}"
+                    add_node(inventory_id, "mcp_tool_inventory", path.name, rel)
+                    for tool in tools:
+                        tool_name = str(tool.get("name", "unnamed"))
+                        tool_id, digest = _tool_node_id(rel, tool)
+                        add_node(
+                            tool_id, "mcp_tool", tool_name, rel,
+                            {"definition_sha256": digest},
+                        )
+                        add_edge(inventory_id, tool_id, "contains_definition")
+
+                # A server-to-tool edge is emitted only when definitions are
+                # literally nested in that server's own local configuration.
+                for server_name, config in servers:
+                    if not isinstance(config, dict) or not isinstance(config.get("tools"), list):
+                        continue
+                    server_id = server_ids.get(str(server_name))
+                    if not server_id:
+                        continue
+                    nested_tools = [
+                        item for item in config["tools"]
+                        if isinstance(item, dict) and isinstance(item.get("name"), str)
+                    ]
+                    for tool in nested_tools:
+                        tool_id, digest = _tool_node_id(rel, tool)
+                        add_node(
+                            tool_id, "mcp_tool", str(tool["name"]), rel,
+                            {"definition_sha256": digest},
+                        )
+                        add_edge(server_id, tool_id, "contains_exported_definition")
+
+        if path.suffix.lower() in STRUCTURED_SUFFIXES:
+            data = _read_structured(context, path)
+            declarations = _find_permission_declarations(data)
+            if declarations:
+                is_agent_asset = any(
+                    token in low for token in ("agent", "assistant", "mcp")
+                )
+                asset_kind = "agent_asset" if is_agent_asset else "config_asset"
+                asset_id = f"{asset_kind}:{rel}"
+                add_node(asset_id, asset_kind, path.name, rel)
+                for field_path, field_name, capability_values in declarations:
+                    for value in capability_values:
+                        permission_hash = _stable_hash(f"{field_path}|{value}")[:20]
+                        permission_id = f"permission:{rel}:{permission_hash}"
+                        add_node(
+                            permission_id,
+                            "permission_declaration",
+                            value,
+                            rel,
+                            {
+                                "field": field_name,
+                                "declaration_path": field_path,
+                            },
+                        )
+                        add_edge(asset_id, permission_id, "declares_capability")
+
+        if name == "skill.md":
             skill_id = f"skill:{rel}"
             add_node(skill_id, "agent_skill", path.parent.name, rel)
-        if any(token in low for token in ("agent", "assistant")) and path.suffix.lower() in {".json", ".toml", ".yaml", ".yml", ".md"}:
+            for asset in _skill_support_assets(context, path.parent):
+                if asset == path:
+                    continue
+                asset_rel = context.relative(asset)
+                skill_asset_id = f"skill-asset:{asset_rel}"
+                add_node(
+                    skill_asset_id,
+                    "skill_asset",
+                    asset.name,
+                    asset_rel,
+                    {"suffix": asset.suffix.lower()},
+                )
+                add_edge(skill_id, skill_asset_id, "contains_asset")
+
+        if any(token in low for token in ("agent", "assistant")) and path.suffix.lower() in {
+            ".json", ".toml", ".yaml", ".yml", ".md"
+        }:
             agent_id = f"agent-asset:{rel}"
             add_node(agent_id, "agent_asset", path.name, rel)
+
     return {
         "nodes": nodes,
         "edges": edges,
         "semantics": (
-            "Static inventory relationships inferred from local files. MCP servers and exported tool inventories "
-            "are not linked unless the source explicitly links them. Permission nodes represent declarations "
-            "found in configuration files, not effective grants. This is not a runtime call graph or proof "
-            "of effective permissions."
+            "Static, source-linked inventory. YAML/TOML/JSON permission declarations are represented as declarations, "
+            "not effective grants. MCP server-to-tool edges are emitted only for tool definitions nested directly in "
+            "that server's local configuration; exported inventories remain separate unless the source links them. "
+            "Skill assets are linked only by directory containment. No runtime reachability, call graph, data flow, "
+            "authorization result, or effective permission set is inferred."
         ),
     }
 
 
-def _find_servers(data):
+def _read_json(context: ProjectContext, path: Path):
+    text = context.read_text(path)
+    if text is None:
+        return None
+    try:
+        return strict_json_loads(text)
+    except (json.JSONDecodeError, ValueError, RecursionError):
+        return None
+
+
+def _read_structured(context: ProjectContext, path: Path):
+    text = context.read_text(path)
+    if text is None:
+        return None
+    suffix = path.suffix.lower()
+    try:
+        if suffix == ".json":
+            return strict_json_loads(text)
+        if suffix == ".toml":
+            return tomllib.loads(text)
+        if suffix in {".yaml", ".yml"}:
+            from agentsl.analyzers.configuration import _parse_yaml_documents
+
+            return _parse_yaml_documents(text)
+    except (json.JSONDecodeError, ValueError, tomllib.TOMLDecodeError, RecursionError):
+        return None
+    return None
+
+
+def _find_servers(data: Any):
     if not isinstance(data, dict):
         return []
     for key in ("mcpServers", "servers", "mcp_servers"):
@@ -109,7 +220,7 @@ def _find_servers(data):
     return []
 
 
-def _find_permission_declarations(data):
+def _find_permission_declarations(data: Any):
     """Return explicit permission-like declarations without inferring effective access."""
     found = []
 
@@ -118,9 +229,9 @@ def _find_permission_declarations(data):
             for key, child in value.items():
                 field_path = f"{trail}.{key}"
                 if str(key).lower().replace("-", "_") in PERMISSION_KEYS:
-                    values = _permission_values(child)
+                    values = _flatten_values(child)
                     if values:
-                        found.append((field_path, str(key), values))
+                        found.append((field_path, str(key), list(dict.fromkeys(values))))
                 walk(child, field_path)
         elif isinstance(value, list):
             for index, child in enumerate(value):
@@ -130,13 +241,22 @@ def _find_permission_declarations(data):
     return found
 
 
-def _permission_values(value):
-    if isinstance(value, str):
-        return [value[:160]] if value.strip() else []
-    if isinstance(value, list):
-        return [item[:160] for item in value if isinstance(item, str) and item.strip()]
-    if isinstance(value, dict):
-        values = [str(key)[:160] for key, enabled in value.items() if enabled is True]
-        values.extend(item[:160] for item in value.values() if isinstance(item, str) and item.strip())
-        return list(dict.fromkeys(values))
-    return []
+def _tool_node_id(source: str, tool: dict) -> tuple[str, str]:
+    canonical = json.dumps(tool, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return f"mcp-tool:{source}:{digest[:24]}", digest
+
+
+def _stable_hash(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8", errors="replace")).hexdigest()
+
+
+def _skill_support_assets(context: ProjectContext, root: Path):
+    for asset in context.files:
+        if asset == root / "SKILL.md" or root not in asset.parents:
+            continue
+        if root == context.root:
+            relative_parts = asset.relative_to(root).parts
+            if not relative_parts or relative_parts[0].lower() not in SKILL_SUPPORT_DIRS:
+                continue
+        yield asset
