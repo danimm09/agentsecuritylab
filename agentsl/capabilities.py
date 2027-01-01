@@ -36,7 +36,8 @@ def build_capability_graph(context) -> dict:
                     data = None
                 if isinstance(data, dict):
                     servers = _find_servers(data)
-                    tools = extract_tool_definitions(data)
+                    is_named_mcp = path.name.lower() in MCP_FILENAMES or "mcp" in path.name.lower()
+                    tools = extract_tool_definitions(data, allow_top_level=is_named_mcp)
                     if servers:
                         config_id = f"mcp-config:{rel}"
                         add_node(config_id, "mcp_config", path.name, rel)
