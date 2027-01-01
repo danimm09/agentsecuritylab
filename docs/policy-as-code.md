@@ -15,17 +15,19 @@ minimum_coverage = 80
 require_complete = true
 deny_rules = ["ASL-MCP-014"]
 max_findings = 50
+max_suppressed_findings = 0
 \`\`\`
 
 Available settings:
 
 | Setting | Meaning |
 |---|---|
-| \`fail_on\` | Fail when a visible finding is at least this severity: \`critical\`, \`high\`, \`medium\`, \`low\`, or \`never\`. |
+| \`fail_on\` | Fail when a visible finding is at least this severity: \`critical\`, \`high\`, \`medium\`, \`low\`, or \`never\`. Unknown severity is blocking for every active threshold; only \`never\` disables severity gating. |
 | \`minimum_coverage\` | Require the report's weighted analyzer-category coverage to meet a percentage from 0 to 100. This is not line or branch coverage. |
 | \`require_complete\` | Reject reports whose assessment state is not \`complete\`. Defaults to true. |
 | \`deny_rules\` | Reject any visible finding whose rule ID appears in this list. IDs are checked against the built-in rule registry. |
 | \`max_findings\` | Optional maximum number of visible, unsuppressed findings. Use 0 for a zero-finding gate. |
+| \`max_suppressed_findings\` | Optional maximum number of suppressed findings. Use 0 when a repository or release gate must reject all suppressions. |
 
 Unknown settings, invalid values, duplicate IDs and unknown rule IDs are rejected. Policy files are limited to 64 KB, must be UTF-8 regular files, and may not be symlinks.
 
