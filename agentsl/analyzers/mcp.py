@@ -81,7 +81,7 @@ class MCPAnalyzer:
                     args = []
                 command_text = " ".join([str(command or ""), *[str(x) for x in args]])
                 lowered = command_text.lower()
-                if any(token in lowered for token in ("sh -c", "bash -c", "cmd /c", "powershell -command")):
+                if _launches_shell(command, args):
                     output.findings.append(make_finding(
                         rule_id="ASL-MCP-002", title="MCP server launches a shell command",
                         description=f"MCP server '{server_name}' appears to launch a shell interpreter with a command string.",
@@ -98,7 +98,14 @@ class MCPAnalyzer:
                         impact="Unpinned package resolution can introduce supply-chain drift between installations.",
                         remediation="Pin the package to a reviewed version or immutable artifact and verify its integrity."))
                 url = str(config.get("url", ""))
-                if url and urlsplit(url).scheme.lower() == "http":
+                try:
+                    url_scheme = urlsplit(url).scheme.lower() if url else ""
+                except ValueError:
+                    output.errors.append(
+                        f"{context.relative(path)}: MCP server '{server_name}' has a malformed endpoint URL; endpoint coverage is incomplete."
+                    )
+                    url_scheme = ""
+                if url_scheme == "http":
                     output.findings.append(make_finding(
                         rule_id="ASL-MCP-004", title="MCP endpoint uses unencrypted HTTP",
                         description=f"MCP server '{server_name}' declares an HTTP endpoint.", severity="medium", confidence="high",
@@ -388,6 +395,33 @@ def _schema_is_permissive(schema: dict) -> bool:
     return False
 
 
+def _launches_shell(command: Any, args: list[Any]) -> bool:
+    """Detect explicit shell-interpreter command mode without substring matching."""
+    tokens: list[str] = []
+    if isinstance(command, str) and command.strip():
+        try:
+            tokens.extend(shlex.split(command))
+        except ValueError:
+            tokens.extend(command.split())
+    tokens.extend(str(item) for item in args)
+
+    posix_shells = {"sh", "bash", "zsh", "dash", "ash", "ksh", "fish"}
+    windows_shells = {"cmd", "cmd.exe"}
+    powershells = {"powershell", "powershell.exe", "pwsh", "pwsh.exe"}
+    for index, token in enumerate(tokens[:-1]):
+        executable = token.replace("\\", "/").rsplit("/", 1)[-1].lower()
+        option = tokens[index + 1].lower()
+        if executable in posix_shells and option.startswith("-") and "c" in option[1:]:
+            return True
+        if executable in windows_shells and option in {"/c", "/k"}:
+            return True
+        if executable in powershells and option in {
+            "-c", "-command", "-encodedcommand", "-enc", "-e",
+        }:
+            return True
+    return False
+
+
 def _runner_package_is_unpinned(command: Any, args: list[Any]) -> bool:
     """Return True when a recognized package runner has no exact package version."""
     raw_tokens: list[str] = []
@@ -404,14 +438,14 @@ def _runner_package_is_unpinned(command: Any, args: list[Any]) -> bool:
     runner = None
     for index, token in enumerate(raw_tokens):
         executable = token.replace("\\", "/").rsplit("/", 1)[-1].lower()
-        if executable in {"npx", "pnpm", "bunx", "bunx.exe", "uvx"}:
+        if executable in {"npx", "npx.cmd", "pnpm", "pnpm.cmd", "bunx", "bunx.exe", "bunx.cmd", "uvx", "uvx.exe", "uvx.cmd"}:
             runner_index, runner = index, executable
             break
     if runner_index is None:
         return False
 
     index = runner_index + 1
-    if runner == "pnpm":
+    if runner in {"pnpm", "pnpm.cmd"}:
         if index >= len(raw_tokens) or raw_tokens[index].lower() != "dlx":
             return False
         index += 1
