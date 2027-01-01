@@ -27,7 +27,11 @@ PATTERNS = [
 ]
 PLACEHOLDER_PATTERNS = (
     re.compile(r"(?i)^(?:example|placeholder|changeme|dummy|fake|redacted)$"),
-    re.compile(r"(?i)^(?:your[_-](?:api[_-]?key|token|secret|password)|replace[_-]?me|test[_-]?only)(?:[-_.].*)?$"),
+    re.compile(r"(?i)^(?:example|placeholder|changeme|dummy|fake|redacted)[_-].+$"),
+    re.compile(r"(?i)^your[_-].+$"),
+    re.compile(r"(?i)^replace[_-]?me(?:[-_.].*)?$"),
+    re.compile(r"(?i)^test[_-]?only(?:[-_.].*)?$"),
+    re.compile(r"(?i)^ASL[_-]TEST[_-]ONLY(?:[_-].*)?$"),
     re.compile(r"(?i)^x{5,}$"),
 )
 
