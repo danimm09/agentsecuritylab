@@ -19,6 +19,7 @@ _RAW = [
     ("ASL-MCP-011", "medium", "MCP tool input schema has an invalid structure", "MCP input validation"),
     ("ASL-MCP-012", "high", "MCP tool performs destructive operations", "MCP destructive operations"),
     ("ASL-MCP-013", "high", "MCP tool declares excessive permissions", "MCP excessive permissions"),
+    ("ASL-MCP-014", "medium", "MCP tool metadata contains hidden Unicode formatting controls", "MCP03 Tool Poisoning"),
     ("ASL-AGENT-001", "high", "Wildcard or unrestricted permission declaration", "ASI03 Identity and Privilege Abuse"),
     ("ASL-AGENT-002", "medium", "Sensitive filesystem capability declared", "ASI03 Identity and Privilege Abuse"),
     ("ASL-AGENT-003", "medium", "Sensitive shell capability declared", "ASI02 Tool Misuse and Exploitation"),
