@@ -13,7 +13,7 @@ from agentsl.json_utils import strict_json_loads
 
 CONFIG_NAMES = {
     "permissions.json", "agent.json", "config.json", "settings.json",
-    "manifest.json", "mcp.json", "mcp_config.json",
+    "manifest.json", ".mcp.json", "mcp.json", "mcp_config.json",
 }
 PERMISSION_KEYS = {"permissions", "allowed_tools", "allowlist", "capabilities", "scopes"}
 BROAD_TERMS = {"*", "all", "full", "unrestricted", "allowall", "allow_all"}
