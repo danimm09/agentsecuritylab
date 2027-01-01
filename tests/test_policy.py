@@ -165,3 +165,18 @@ def test_cli_gate_passes_report_that_satisfies_policy(tmp_path):
     report_path.write_text(json.dumps(report.to_dict()), encoding="utf-8")
     exit_code = main(["gate", str(report_path)])
     assert exit_code == 0
+
+
+
+def test_unknown_severity_fails_closed_for_any_active_threshold():
+    result = _result(findings=[_finding("ASL-MCP-014", "unknown")])
+    for threshold in ("critical", "high", "medium", "low"):
+        gate = evaluate_policy(result, PolicyConfig(fail_on=threshold))
+        assert gate["ok"] is False
+        assert gate["violations"][0]["code"] == "severity_threshold"
+
+
+def test_unknown_severity_is_ignored_only_when_threshold_is_never():
+    result = _result(findings=[_finding("ASL-MCP-014", "unknown")])
+    gate = evaluate_policy(result, PolicyConfig(fail_on="never"))
+    assert gate["ok"] is True
