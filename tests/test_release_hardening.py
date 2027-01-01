@@ -1039,7 +1039,7 @@ def test_capability_graph_links_only_explicitly_nested_mcp_tool_definitions(tmp_
     }), encoding="utf-8")
     graph = build_capability_graph(discover_project(tmp_path))
     assert any(edge["relationship"] == "contains_exported_definition" for edge in graph["edges"])
-    assert "not linked unless" not in graph["semantics"]
+    assert "exported inventories remain separate" in graph["semantics"]
 
 
 def test_capability_graph_tool_node_ids_are_stable_when_inventory_reorders(tmp_path):
