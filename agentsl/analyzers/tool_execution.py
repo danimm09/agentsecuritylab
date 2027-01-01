@@ -87,7 +87,11 @@ class ToolExecutionAnalyzer:
                 imported_builtin = visible_imports.get(node.func.id)
                 if imported_builtin in {"builtins.eval", "builtins.exec"}:
                     builtin_name = imported_builtin
-                elif node.func.id not in local_bindings:
+                elif (
+                    node.func.id not in local_bindings
+                    and node.func.id not in visible_imports
+                    and node.func.id not in visible_modules
+                ):
                     builtin_name = f"builtins.{node.func.id}"
             elif resolved in {"builtins.eval", "builtins.exec"}:
                 builtin_name = resolved
@@ -203,49 +207,35 @@ def _symbols_for_scopes(scopes):
 
 
 def _scope_symbols(scope):
-    """Collect names bound directly in one lexical scope, not nested scopes."""
+    """Collect direct local bindings and imports without leaking nested scopes."""
     bound = set()
     module_aliases = {}
     imported_names = {}
     global_names = set()
     nonlocal_names = set()
 
-    if isinstance(scope, ast.FunctionDef) or isinstance(scope, ast.AsyncFunctionDef):
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
         arguments = (
             scope.args.posonlyargs + scope.args.args + scope.args.kwonlyargs
             + ([scope.args.vararg] if scope.args.vararg else [])
             + ([scope.args.kwarg] if scope.args.kwarg else [])
         )
         bound.update(argument.arg for argument in arguments)
-        body = scope.body
-    elif isinstance(scope, ast.Lambda):
-        arguments = (
-            scope.args.posonlyargs + scope.args.args + scope.args.kwonlyargs
-            + ([scope.args.vararg] if scope.args.vararg else [])
-            + ([scope.args.kwarg] if scope.args.kwarg else [])
-        )
-        bound.update(argument.arg for argument in arguments)
-        body = [scope.body]
-    elif isinstance(scope, ast.ClassDef):
-        body = scope.body
-    elif isinstance(scope, ast.Module):
+        body = [scope.body] if isinstance(scope, ast.Lambda) else scope.body
+    elif isinstance(scope, (ast.ClassDef, ast.Module)):
         body = scope.body
     elif isinstance(scope, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-        body = []
-        for generator in scope.generators:
-            body.extend([generator.target, *generator.ifs])
-            body.append(generator.iter)
-        if isinstance(scope, ast.DictComp):
-            body.extend([scope.key, scope.value])
-        else:
-            body.append(scope.elt)
+        body = list(scope.generators)
+        body.extend([scope.key, scope.value] if isinstance(scope, ast.DictComp) else [scope.elt])
     else:
         return bound, module_aliases, imported_names
+
+    ordinary_bindings = set(bound)
 
     def visit(node):
         if isinstance(node, _SCOPE_TYPES) and node is not scope:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                bound.add(node.name)
+                ordinary_bindings.add(node.name)
             return
         if isinstance(node, ast.Global):
             global_names.update(node.names)
@@ -254,29 +244,30 @@ def _scope_symbols(scope):
             nonlocal_names.update(node.names)
             return
         if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
-            bound.add(node.id)
+            ordinary_bindings.add(node.id)
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 name = alias.asname or alias.name.split(".", 1)[0]
-                bound.add(name)
                 imported_module = alias.name if alias.asname else alias.name.split(".", 1)[0]
                 module_aliases[name] = imported_module
         elif isinstance(node, ast.ImportFrom) and node.module:
             for alias in node.names:
-                name = alias.asname or alias.name
                 if alias.name == "*":
+                    # Star imports can shadow builtins, but cannot be resolved safely.
                     continue
-                bound.add(name)
+                name = alias.asname or alias.name
                 imported_names[name] = f"{node.module}.{alias.name}"
         elif isinstance(node, ast.ExceptHandler) and node.name:
-            bound.add(node.name)
+            ordinary_bindings.add(node.name)
         for child in ast.iter_child_nodes(node):
             visit(child)
 
     for item in body:
         visit(item)
 
-    # global/nonlocal declarations redirect bindings to another scope.
+    # Ordinary assignments/parameters override same-scope imports. Import aliases
+    # remain separately available for exact API resolution.
+    bound = ordinary_bindings
     bound.difference_update(global_names | nonlocal_names)
     for name in global_names | nonlocal_names:
         module_aliases.pop(name, None)
