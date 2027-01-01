@@ -149,16 +149,25 @@ def _walk(value: Any, path: str = "root"):
 
 
 def _flatten_values(value: Any) -> list[str]:
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, list):
-        return [str(item) for item in value if isinstance(item, (str, int, float))]
-    if isinstance(value, dict):
-        return (
-            [str(key) for key, enabled in value.items() if enabled is True]
-            + [str(item) for item in value.values() if isinstance(item, str)]
-        )
-    return []
+    """Collect scalar values and nested capability keys from structured declarations."""
+    results = []
+
+    def visit(item):
+        if isinstance(item, str):
+            results.append(item)
+        elif isinstance(item, (int, float)) and not isinstance(item, bool):
+            results.append(str(item))
+        elif isinstance(item, dict):
+            for key, child in item.items():
+                if isinstance(child, (dict, list)) or child is True:
+                    results.append(str(key))
+                visit(child)
+        elif isinstance(item, list):
+            for child in item:
+                visit(child)
+
+    visit(value)
+    return results
 
 
 def _find_line(text: str, key: str) -> int | None:
