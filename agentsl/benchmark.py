@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import tempfile
 
 from agentsl.engine import run_scan
 from agentsl.json_utils import strict_json_loads
@@ -10,6 +11,62 @@ from agentsl.rules import RULE_BY_ID
 
 MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 MAX_CASES = 500
+
+
+def _validate_generated_files(value, case_id: str) -> list[tuple[str, str]]:
+    """Validate ephemeral generated fixture files without executing fixture code."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or not value or len(value) > 100:
+        raise ValueError(f"Benchmark case {case_id} generated_files must be a non-empty array of at most 100 files")
+
+    generated = []
+    seen_paths = set()
+    total_bytes = 0
+    for index, item in enumerate(value):
+        if not isinstance(item, dict) or set(item) != {"path", "parts"}:
+            raise ValueError(f"Benchmark case {case_id} generated_files[{index}] must contain only path and parts")
+        relative = item["path"]
+        parts = item["parts"]
+        if not isinstance(relative, str) or not relative or len(relative) > 240:
+            raise ValueError(f"Benchmark case {case_id} generated_files[{index}].path is invalid")
+        normalized = relative.replace("\\", "/")
+        posix_path = PurePosixPath(normalized)
+        windows_path = PureWindowsPath(relative)
+        if (
+            posix_path.is_absolute()
+            or windows_path.is_absolute()
+            or windows_path.drive
+            or ".." in posix_path.parts
+            or not posix_path.parts
+            or "\x00" in relative
+        ):
+            raise ValueError(f"Benchmark case {case_id} generated file path must stay inside its temporary directory")
+        if normalized in seen_paths:
+            raise ValueError(f"Benchmark case {case_id} contains duplicate generated file paths")
+        seen_paths.add(normalized)
+        if not isinstance(parts, list) or not parts or len(parts) > 1000 or any(not isinstance(part, str) for part in parts):
+            raise ValueError(f"Benchmark case {case_id} generated file parts must be an array of at most 1000 strings")
+        text = "".join(parts)
+        encoded_size = len(text.encode("utf-8"))
+        total_bytes += encoded_size
+        if total_bytes > 2 * 1024 * 1024:
+            raise ValueError(f"Benchmark case {case_id} generated files exceed the 2 MB limit")
+        generated.append((normalized, text))
+    return generated
+
+
+def _run_generated_case(generated_files: list[tuple[str, str]], case_id: str):
+    """Scan ephemeral generated text files. Nothing is imported or executed."""
+    with tempfile.TemporaryDirectory(prefix="agentsl-benchmark-") as temporary:
+        root = Path(temporary).resolve()
+        for relative, text in generated_files:
+            destination = (root / Path(*PurePosixPath(relative).parts)).resolve()
+            if root not in destination.parents:
+                raise ValueError(f"Benchmark case {case_id} generated path escaped its temporary directory")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(text, encoding="utf-8", newline="\n")
+        return run_scan(root)
 
 
 def run_benchmark(manifest_path: Path) -> dict:
@@ -45,8 +102,16 @@ def run_benchmark(manifest_path: Path) -> dict:
             raise ValueError(f"Benchmark case {index} has a missing or duplicate id")
         seen_ids.add(case_id)
 
-        target_path = PurePosixPath(case["target"].replace("\\", "/"))
-        if target_path.is_absolute() or ".." in target_path.parts:
+        target_text = case["target"].replace("\\", "/")
+        target_path = PurePosixPath(target_text)
+        windows_target = PureWindowsPath(case["target"])
+        if (
+            target_path.is_absolute()
+            or windows_target.is_absolute()
+            or windows_target.drive
+            or ".." in target_path.parts
+            or not target_path.parts
+        ):
             raise ValueError(f"Benchmark case {case_id} target must be a safe relative path")
         expected_raw = case.get("expected_rules", [])
         if (
@@ -74,9 +139,14 @@ def run_benchmark(manifest_path: Path) -> dict:
         target = (base / Path(*target_path.parts)).resolve()
         if base not in target.parents or not target.is_dir():
             raise ValueError(f"Benchmark case {case_id} target is missing or escapes the benchmark directory")
+        generated_files = _validate_generated_files(case.get("generated_files"), case_id)
 
         expected = set(expected_raw)
-        result = run_scan(target)
+        result = (
+            _run_generated_case(generated_files, case_id)
+            if generated_files
+            else run_scan(target)
+        )
         actual = {finding.rule_id for finding in result.findings}
         case_tp, case_fp, case_fn = len(expected & actual), len(actual - expected), len(expected - actual)
         tp += case_tp
@@ -113,6 +183,7 @@ def run_benchmark(manifest_path: Path) -> dict:
 
         details.append({
             "id": case_id,
+            "generated_fixture_files": len(generated_files),
             "expected_rules": sorted(expected),
             "detected_rules": sorted(actual),
             "true_positive": case_tp,
