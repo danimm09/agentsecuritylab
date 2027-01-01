@@ -18,6 +18,7 @@ ruff check agentsl tests
 python -m pytest --cov=agentsl --cov-report=term-missing --cov-fail-under=75
 agentsl benchmark
 agentsl scan examples/vulnerable-agent --output-dir .demo-report
+agentsl gate .demo-report/agentsl-report.json --policy examples/policy/strict.toml
 python -m build
 ```
 
