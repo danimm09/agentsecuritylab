@@ -1080,3 +1080,64 @@ def test_capability_graph_links_skill_assets_without_absorbing_root_files(tmp_pa
     assert len(skill_edges) == 1
     assert any(node["source"] == "skills/weather/scripts/lookup.py" for node in graph["nodes"])
     assert not any(node["source"] == "unrelated.py" and node["type"] == "skill_asset" for node in graph["nodes"])
+
+
+
+def test_benchmark_generated_files_are_ephemeral_and_scan_expected_rules(tmp_path):
+    from agentsl.benchmark import run_benchmark
+
+    target = tmp_path / "corpus" / "generated"
+    target.mkdir(parents=True)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "version": "test",
+        "name": "ephemeral generated fixture",
+        "cases": [{
+            "id": "generated-aws-token",
+            "target": "corpus/generated",
+            "expected_rules": ["ASL-SECRET-002"],
+            "generated_files": [{
+                "path": "credentials.txt",
+                "parts": ["AKIA", "0000000000000000", "\n"],
+            }],
+        }],
+    }), encoding="utf-8")
+
+    report = run_benchmark(manifest)
+    assert report["ok"] is True, report["cases"]
+    assert report["cases"][0]["generated_fixture_files"] == 1
+    assert not (target / "credentials.txt").exists()
+
+
+def test_benchmark_generated_files_reject_path_traversal(tmp_path):
+    from agentsl.benchmark import run_benchmark
+
+    target = tmp_path / "corpus" / "generated"
+    target.mkdir(parents=True)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "version": "test",
+        "name": "unsafe generated fixture path",
+        "cases": [{
+            "id": "path-traversal",
+            "target": "corpus/generated",
+            "expected_rules": [],
+            "generated_files": [{
+                "path": "../outside.txt",
+                "parts": ["not safe"],
+            }],
+        }],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="temporary directory"):
+        run_benchmark(manifest)
+
+
+def test_benchmark_reports_only_osv_as_uncovered_positive_fixture(repo_root):
+    from agentsl.benchmark import run_benchmark
+
+    report = run_benchmark(repo_root / "benchmarks" / "manifest.json")
+    assert report["ok"] is True, report["cases"]
+    assert report["rule_coverage"]["registered_rules"] == 64
+    assert report["rule_coverage"]["rules_with_positive_fixtures"] == 63
+    assert report["rule_coverage"]["rules_without_positive_fixtures"] == ["ASL-DEP-003"]
