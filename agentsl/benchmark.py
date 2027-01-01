@@ -165,7 +165,7 @@ def run_benchmark(manifest_path: Path) -> dict:
             "Synthetic, self-authored regression corpus designed to test known rules and benign counterexamples. "
             "Metrics measure only these fixtures; the corpus is curated and not independently labeled. "
             "Rules without positive fixtures are listed explicitly. External-data rules such as OSV are validated "
-            "separately with mocked integration tests. These metrics are not estimates of real-world precision, "
+            "separately with mocked integration tests. This is not an estimate of real-world precision, "
             "recall, exploitability or security posture."
         ),
     }
