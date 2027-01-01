@@ -79,8 +79,6 @@ class MCPAnalyzer:
                 args = config.get("args", [])
                 if not isinstance(args, list):
                     args = []
-                command_text = " ".join([str(command or ""), *[str(x) for x in args]])
-                lowered = command_text.lower()
                 if _launches_shell(command, args):
                     output.findings.append(make_finding(
                         rule_id="ASL-MCP-002", title="MCP server launches a shell command",
