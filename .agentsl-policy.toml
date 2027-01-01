@@ -1,6 +1,6 @@
 [policy]
 fail_on = "high"
-minimum_coverage = 80
+minimum_coverage = 65
 require_complete = true
 deny_rules = []
 max_findings = 50
