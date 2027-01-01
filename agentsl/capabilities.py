@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from agentsl.analyzers.mcp import extract_tool_definitions
-from agentsl.analyzers.permissions import PERMISSION_KEYS, _flatten_values
+from agentsl.analyzers.permissions import PERMISSION_KEYS, flatten_permission_values
 from agentsl.context import ProjectContext
 from agentsl.json_utils import strict_json_loads
 
@@ -225,7 +225,7 @@ def _find_permission_declarations(data: Any):
             for key, child in value.items():
                 field_path = f"{trail}.{key}"
                 if str(key).lower().replace("-", "_") in PERMISSION_KEYS:
-                    values = _flatten_values(child)
+                    values = flatten_permission_values(child)
                     if values:
                         found.append((field_path, str(key), list(dict.fromkeys(values))))
                 walk(child, field_path)
