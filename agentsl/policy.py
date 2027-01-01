@@ -20,7 +20,7 @@ SEVERITY_ORDER = {
     "medium": 2,
     "low": 3,
     "info": 4,
-    "unknown": 5,
+    "unknown": -1,
 }
 
 
