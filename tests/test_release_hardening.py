@@ -1141,3 +1141,26 @@ def test_benchmark_reports_only_osv_as_uncovered_positive_fixture(repo_root):
     assert report["rule_coverage"]["registered_rules"] == 64
     assert report["rule_coverage"]["rules_with_positive_fixtures"] == 63
     assert report["rule_coverage"]["rules_without_positive_fixtures"] == ["ASL-DEP-003"]
+
+
+
+def test_source_and_packaged_benchmark_manifests_are_identical(repo_root):
+    source = repo_root / "benchmarks" / "manifest.json"
+    packaged = repo_root / "agentsl" / "data" / "benchmark" / "manifest.json"
+    assert source.read_bytes() == packaged.read_bytes()
+
+
+def test_benchmark_generated_fixture_case_covers_all_secret_provider_rules(repo_root):
+    from agentsl.benchmark import run_benchmark
+
+    report = run_benchmark(repo_root / "benchmarks" / "manifest.json")
+    secret_rules = {
+        "ASL-SECRET-001", "ASL-SECRET-002", "ASL-SECRET-003", "ASL-SECRET-005",
+        "ASL-SECRET-007", "ASL-SECRET-008", "ASL-SECRET-009", "ASL-SECRET-010",
+        "ASL-SECRET-011", "ASL-SECRET-012", "ASL-SECRET-013", "ASL-SECRET-014",
+        "ASL-SECRET-015",
+    }
+    case = next(item for item in report["cases"] if item["id"] == "synthetic-secret-provider-patterns")
+    assert set(case["expected_rules"]) == secret_rules
+    assert set(case["detected_rules"]) == secret_rules
+    assert case["generated_fixture_files"] == 1
