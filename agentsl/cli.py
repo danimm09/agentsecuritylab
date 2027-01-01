@@ -14,6 +14,7 @@ from agentsl.context import ScanConfig
 from agentsl.engine import run_scan
 from agentsl.io_utils import atomic_write_text
 from agentsl.mcp_baseline import create_mcp_baseline, verify_mcp_baseline
+from agentsl.policy import evaluate_policy, load_policy
 from agentsl.reporting import FORMATS, load_result, render_comparison_markdown, write_reports
 from agentsl.rules import RULES
 from agentsl.scenarios import list_scenarios
@@ -54,6 +55,11 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("new", type=Path)
     compare.add_argument("--output", type=Path, default=Path("agentsl-comparison.md"))
     compare.add_argument("--format", choices=["md", "json"], default="md")
+
+    gate = sub.add_parser("gate", help="Evaluate a validated JSON scan report against a TOML CI policy.")
+    gate.add_argument("input", type=Path, help="Existing AgentSecurityLab JSON report.")
+    gate.add_argument("--policy", type=Path, help="TOML policy file. Defaults to fail-closed completeness checks only.")
+    gate.add_argument("--output", type=Path, help="Optional path for the machine-readable gate result JSON.")
 
     baseline = sub.add_parser("baseline", help="Create an expiring finding-suppression baseline.")
     baseline_sub = baseline.add_subparsers(dest="baseline_command", required=True)
@@ -148,6 +154,18 @@ def main(argv: list[str] | None = None) -> int:
             atomic_write_text(args.output, content)
             print(args.output)
             return 0
+        if args.command == "gate":
+            result = load_result(args.input)
+            policy = load_policy(args.policy)
+            gate_result = evaluate_policy(result, policy)
+            content = json.dumps(gate_result, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_text(args.output, content)
+                print(args.output)
+            else:
+                print(content)
+            return 0 if gate_result["ok"] else 1
         if args.command == "baseline":
             result = run_scan(args.target)
             if result.score.get("assessment_state") == "incomplete":
