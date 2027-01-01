@@ -324,6 +324,14 @@
       "expected_rules": [
         "ASL-SKILL-001"
       ]
+    },
+    {
+      "id": "mcp-hidden-unicode-metadata",
+      "target": "corpus/mcp-hidden-unicode",
+      "expected_rules": [
+        "ASL-MCP-006",
+        "ASL-MCP-014"
+      ]
     }
   ]
 }
