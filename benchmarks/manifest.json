@@ -335,7 +335,7 @@
     },
     {
       "id": "synthetic-secret-provider-patterns",
-      "target": "corpus/secrets-provider-patterns",
+      "target": "corpus/secret-literal",
       "expected_rules": [
         "ASL-SECRET-001",
         "ASL-SECRET-002",
