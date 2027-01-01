@@ -332,6 +332,77 @@
         "ASL-MCP-006",
         "ASL-MCP-014"
       ]
+    },
+    {
+      "id": "synthetic-secret-provider-patterns",
+      "target": "corpus/secrets-provider-patterns",
+      "expected_rules": [
+        "ASL-SECRET-001",
+        "ASL-SECRET-002",
+        "ASL-SECRET-003",
+        "ASL-SECRET-005",
+        "ASL-SECRET-007",
+        "ASL-SECRET-008",
+        "ASL-SECRET-009",
+        "ASL-SECRET-010",
+        "ASL-SECRET-011",
+        "ASL-SECRET-012",
+        "ASL-SECRET-013",
+        "ASL-SECRET-014",
+        "ASL-SECRET-015"
+      ],
+      "generated_files": [
+        {
+          "path": "secrets.txt",
+          "parts": [
+            "-----BEGIN ",
+            "PRIVATE KEY-----\n",
+            "SYNTHETIC-NOT-A-KEY-000000000000000000000000000000\n",
+            "-----END ",
+            "PRIVATE KEY-----\n",
+            "AWS_ACCESS_KEY_ID=",
+            "AKIA",
+            "0000000000000000\n",
+            "GITHUB_TOKEN=",
+            "ghp_",
+            "000000000000000000000000000000000000\n",
+            "JWT=",
+            "eyJ",
+            "aaaaaaaaaaaa",
+            ".",
+            "eyJ",
+            "bbbbbbbbbbbb",
+            ".",
+            "cccccccccccccccc\n",
+            "GOOGLE_API_KEY=",
+            "AIza",
+            "000000000000000000000000000000000000\n",
+            "SLACK_TOKEN=",
+            "xoxb-",
+            "00000000000000000000000000000000\n",
+            "STRIPE_SECRET_KEY=",
+            "sk_live_",
+            "000000000000000000000000\n",
+            "GITLAB_TOKEN=",
+            "glpat-",
+            "000000000000000000000000\n",
+            "NPM_TOKEN=",
+            "npm_",
+            "00000000000000000000000000000000\n",
+            "PYPI_TOKEN=",
+            "pypi-",
+            "0000000000000000000000000000000000000000\n",
+            "ANTHROPIC_API_KEY=",
+            "sk-ant-",
+            "000000000000000000000000\n",
+            "Authorization: Bearer ",
+            "00000000000000000000000000000000\n",
+            "https://service:",
+            "ssssssssssssssssssssssss",
+            "@host.invalid/api\n"
+          ]
+        }
+      ]
     }
   ]
 }
