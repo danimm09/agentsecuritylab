@@ -12,6 +12,7 @@ from agentsl.json_utils import strict_json_loads
 
 MEMORY_MARKERS = {"memory", "memories", "long_term_memory", "conversation_memory", "vector_store", "vectorstore"}
 CONTROL_MARKERS = {"ttl", "retention", "provenance", "source_trust", "access_control", "tenant_scope", "integrity"}
+DISABLED_VALUES = {"false", "no", "off", "disabled", "null", "~", "none"}
 
 
 class MemoryAnalyzer:
@@ -28,42 +29,41 @@ class MemoryAnalyzer:
             ):
                 continue
             text = context.read_text(path)
-            if not text:
+            if text is None:
                 continue
             output.files_examined += 1
             try:
                 data = _parse_structured(text, suffix)
             except (ValueError, tomllib.TOMLDecodeError):
-                if any(token in path.name.lower() for token in ("agent", "memory", "config", "settings")):
-                    output.applicable = True
-                    output.errors.append(f"{context.relative(path)}: structured configuration could not be parsed safely.")
+                output.applicable = True
+                output.errors.append(f"{context.relative(path)}: structured configuration could not be parsed safely.")
                 continue
-            if data is not None:
-                memory_entries = [(key, value, trail) for key, value, trail in _walk(data)
-                                  if str(key).lower() in MEMORY_MARKERS and isinstance(value, (dict, bool, str))]
-                keys = {str(key).lower() for key, _, _ in _walk(data)}
-                controls = keys & CONTROL_MARKERS
-                persistent = any(
-                    value is True or (isinstance(value, dict) and value.get("enabled", True) is not False)
-                    for _, value, _ in memory_entries
-                )
-            elif suffix in {".yaml", ".yml"}:
-                memory_entries, persistent, controls = _yaml_memory_signals(text)
+
+            if data is None and suffix in {".yaml", ".yml"}:
+                reviews = _yaml_memory_reviews(text)
             else:
-                continue
-            if not memory_entries:
+                reviews = _memory_reviews(data)
+
+            if not reviews:
                 continue
             output.applicable = True
-            if persistent and not controls:
-                output.findings.append(make_finding(
-                    rule_id="ASL-MEMORY-001", title="Persistent agent memory has no visible trust or retention controls",
-                    description="A persistent memory configuration is declared, but no recognized retention, provenance, scope or integrity control is visible in the same file.",
-                    severity="low", confidence="low", category=self.category, context=context, path=path,
-                    line=None, evidence="Persistent memory declaration found; no recognized trust-control fields detected.",
-                    impact="Persistent memory can retain untrusted or stale content across sessions and influence later decisions.",
-                    remediation="Document and enforce retention limits, provenance labels, tenant/user scope, integrity checks and review/deletion controls.",
-                    tags=["agent-memory", "context-poisoning"]))
-        output.message = "Reviewed recognized agent-memory declarations in JSON/TOML and conservative YAML indicators; lack of a visible control is a review signal, not proof that runtime controls are missing."
+            for line, persistent, has_controls in reviews:
+                if persistent and not has_controls:
+                    output.findings.append(make_finding(
+                        rule_id="ASL-MEMORY-001",
+                        title="Persistent agent memory has no visible trust or retention controls",
+                        description="A persistent memory declaration has no recognized control in its own object or its immediate containing configuration.",
+                        severity="low", confidence="low", category=self.category, context=context, path=path,
+                        line=line,
+                        evidence="Persistent memory declaration found; no scoped trust-control fields detected.",
+                        impact="Persistent memory can retain untrusted or stale content across sessions and influence later decisions.",
+                        remediation="Apply retention limits, provenance labels, tenant/user scope, integrity checks and review/deletion controls to this memory store.",
+                        tags=["agent-memory", "context-poisoning"],
+                    ))
+        output.message = (
+            "Reviewed recognized agent-memory declarations. Trust controls are scoped to each memory object "
+            "or its immediate configuration; YAML without PyYAML uses conservative indentation-based parsing."
+        )
         return output
 
 
@@ -72,13 +72,92 @@ def _parse_structured(text: str, suffix: str):
         return strict_json_loads(text)
     if suffix == ".toml":
         return tomllib.loads(text)
+    if suffix in {".yaml", ".yml"}:
+        try:
+            import yaml  # noqa: F401
+        except ImportError:
+            return None
+        from agentsl.analyzers.configuration import _parse_yaml_documents
+
+        documents = _parse_yaml_documents(text)
+        if documents is None:
+            raise ValueError("YAML could not be parsed safely")
+        return documents
     return None
 
 
-def _yaml_memory_signals(text: str):
+def _memory_reviews(data: Any):
+    reviews = []
+    for key, value, trail, parent in _walk_with_parent(data):
+        if str(key).lower() not in MEMORY_MARKERS:
+            continue
+        if not isinstance(value, (dict, bool, str, list)):
+            continue
+        persistent = _is_persistent(value)
+        if not persistent:
+            continue
+        if isinstance(value, dict):
+            has_controls = _contains_control(value)
+        elif isinstance(parent, dict):
+            # For scalar declarations such as memory: true, only direct siblings
+            # can be considered controls. Nested unrelated sections do not count.
+            has_controls = any(str(parent_key).lower() in CONTROL_MARKERS for parent_key in parent)
+        else:
+            has_controls = False
+        reviews.append((None, persistent, has_controls))
+    return reviews
+
+
+def _walk_with_parent(value: Any, path: str = "root", parent=None, seen=None):
+    if seen is None:
+        seen = set()
+    if isinstance(value, (dict, list)):
+        identity = id(value)
+        if identity in seen:
+            return
+        seen.add(identity)
+    if isinstance(value, dict):
+        for key, child in value.items():
+            next_path = f"{path}.{key}"
+            yield key, child, next_path, value
+            yield from _walk_with_parent(child, next_path, value, seen)
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            yield from _walk_with_parent(child, f"{path}[{index}]", value, seen)
+
+
+def _is_persistent(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, dict):
+        return value.get("enabled", True) is not False
+    if isinstance(value, str):
+        return value.strip().lower() not in DISABLED_VALUES
+    if isinstance(value, list):
+        return bool(value)
+    return False
+
+
+def _contains_control(value: Any, seen=None) -> bool:
+    if seen is None:
+        seen = set()
+    if isinstance(value, (dict, list)):
+        identity = id(value)
+        if identity in seen:
+            return False
+        seen.add(identity)
+    if isinstance(value, dict):
+        if any(str(key).lower() in CONTROL_MARKERS for key in value):
+            return True
+        return any(_contains_control(child, seen) for child in value.values())
+    if isinstance(value, list):
+        return any(_contains_control(child, seen) for child in value)
+    return False
+
+
+def _yaml_memory_reviews(text: str):
     lines = text.splitlines()
-    memory_entries = []
-    persistent = False
+    reviews = []
     for index, line in enumerate(lines):
         match = re.match(
             r"^(\s*)(?:memory|memories|long_term_memory|conversation_memory|vector_store|vectorstore)\s*:\s*(.*?)\s*$",
@@ -86,35 +165,31 @@ def _yaml_memory_signals(text: str):
         )
         if not match:
             continue
-        memory_entries.append(("memory", match.group(2), f"line:{index + 1}"))
         indent = len(match.group(1))
-        inline_value = match.group(2).strip().strip("\"'").lower()
-        if inline_value in {"false", "no", "off", "disabled", "null", "~"}:
+        inline = match.group(2).strip().strip("\"'").lower()
+        if inline in DISABLED_VALUES:
             continue
-        block_lines = []
-        for following in lines[index + 1: index + 31]:
-            if following.strip() and len(following) - len(following.lstrip()) <= indent:
+
+        child_lines = []
+        sibling_control = False
+        for following in lines[index + 1:]:
+            stripped = following.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            current_indent = len(following) - len(following.lstrip())
+            if current_indent < indent:
                 break
-            block_lines.append(following.lower())
-        nearby = "\n".join([inline_value, *block_lines])
-        if re.search(r"(?m)^\s*enabled\s*:\s*(?:false|no|off)\b", nearby):
-            continue
-        if inline_value in {"true", "yes", "on", "enabled"} or not re.search(r"(?m)^\s*enabled\s*:\s*false\b", nearby):
-            persistent = True
-    controls = set()
-    lower = text.lower()
-    for key in CONTROL_MARKERS:
-        if re.search(rf"(?m)^\s*{re.escape(key)}\s*:", lower):
-            controls.add(key)
-    return memory_entries, persistent, controls
+            key_match = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_-]*)\s*:", following)
+            if current_indent == indent and key_match:
+                if key_match.group(1).lower().replace("-", "_") in CONTROL_MARKERS:
+                    sibling_control = True
+                continue
+            if current_indent > indent:
+                child_lines.append(following)
 
-
-def _walk(value: Any, path: str = "root"):
-    if isinstance(value, dict):
-        for key, child in value.items():
-            next_path = f"{path}.{key}"
-            yield key, child, next_path
-            yield from _walk(child, next_path)
-    elif isinstance(value, list):
-        for index, child in enumerate(value):
-            yield from _walk(child, f"{path}[{index}]")
+        nested_control = any(
+            re.match(r"^\s*(" + "|".join(re.escape(key) for key in CONTROL_MARKERS) + r")\s*:", child, flags=re.IGNORECASE)
+            for child in child_lines
+        )
+        reviews.append((index + 1, True, sibling_control or nested_control))
+    return reviews
