@@ -322,7 +322,7 @@ def test_packaged_benchmark_manifest_is_present_for_installed_cli():
     args = build_parser().parse_args(["benchmark"])
     assert args.manifest.is_file()
     result = run_benchmark(args.manifest)
-    assert result["case_count"] == 38
+    assert result["case_count"] == 47
 
 
 def test_report_rejects_extreme_integer_values_without_overflow(tmp_path):
@@ -932,3 +932,67 @@ def test_mcp_baseline_verification_refuses_malformed_tool_export(tmp_path):
     tools.write_text('{"tools": [', encoding="utf-8")
     with pytest.raises(ValueError, match="malformed or ambiguous JSON"):
         verify_mcp_baseline(target, baseline)
+
+
+
+def test_benchmark_accepts_expected_incomplete_mcp_input(tmp_path):
+    from agentsl.benchmark import run_benchmark
+
+    target = tmp_path / "corpus" / "invalid-mcp"
+    target.mkdir(parents=True)
+    (target / ".mcp.json").write_text('{"mcpServers":{"broken": }}', encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "version": "test",
+        "name": "expected incomplete MCP parser case",
+        "cases": [{
+            "id": "invalid-mcp",
+            "target": "corpus/invalid-mcp",
+            "expected_rules": ["ASL-MCP-001"],
+            "expected_incomplete": True,
+            "expected_analyzer_errors": ["agent-permissions", "mcp-security"],
+        }],
+    }), encoding="utf-8")
+
+    report = run_benchmark(manifest)
+    assert report["ok"] is True, report["cases"]
+    assert report["cases"][0]["incomplete_state_match"] is True
+    assert report["cases"][0]["analyzer_errors_match"] is True
+
+
+def test_secret_analyzer_covers_common_provider_formats_without_exposing_values(tmp_path):
+    # Synthetic repeat-only values are intentionally non-usable; they exercise format
+    # matching without embedding real credentials in the repository.
+    private_key_marker = "-----BEGIN " + "PRIVATE KEY" + "-----"
+    aws_key = "AKIA" + ("0" * 16)
+    github_token = "ghp_" + ("a" * 32)
+    jwt = ".".join(["eyJ" + ("a" * 12), "eyJ" + ("b" * 12), "c" * 16])
+    google_key = "AIza" + ("A" * 32)
+    slack_token = "xoxb-" + ("0" * 32)
+    stripe_key = "sk_live_" + ("0" * 24)
+    gitlab_token = "glpat-" + ("0" * 24)
+    npm_token = "npm_" + ("0" * 32)
+    pypi_token = "pypi-" + ("0" * 40)
+    anthropic_key = "sk-ant-" + ("0" * 24)
+    bearer_token = "Bearer " + ("0" * 32)
+    url_credential = "https://service:" + ("s" * 24) + "@host.invalid/api"
+
+    values = [
+        private_key_marker, aws_key, github_token, jwt, google_key,
+        slack_token, stripe_key, gitlab_token, npm_token, pypi_token,
+        anthropic_key, bearer_token, url_credential,
+    ]
+    source = tmp_path / "provider-secrets.txt"
+    source.write_text("\n".join(values), encoding="utf-8")
+    findings = SecretAnalyzer().run(discover_project(tmp_path)).findings
+    expected = {
+        "ASL-SECRET-001", "ASL-SECRET-002", "ASL-SECRET-003", "ASL-SECRET-005",
+        "ASL-SECRET-007", "ASL-SECRET-008", "ASL-SECRET-009", "ASL-SECRET-010",
+        "ASL-SECRET-011", "ASL-SECRET-012", "ASL-SECRET-013", "ASL-SECRET-014",
+        "ASL-SECRET-015",
+    }
+    assert expected <= {finding.rule_id for finding in findings}
+    combined_output = " ".join(
+        finding.evidence + finding.fingerprint for finding in findings
+    )
+    assert all(value not in combined_output for value in values)
