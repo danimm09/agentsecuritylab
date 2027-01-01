@@ -179,11 +179,7 @@ class ConfigurationAnalyzer:
         for document in documents:
             if not isinstance(document, dict) or not document.get("apiVersion") or not document.get("kind"):
                 continue
-            spec = document.get("spec")
-            if not isinstance(spec, dict):
-                continue
-            template = spec.get("template")
-            pod_spec = template.get("spec") if isinstance(template, dict) else spec
+            pod_spec = _kubernetes_pod_spec(document)
             if not isinstance(pod_spec, dict):
                 continue
             resource = f"{str(document.get('kind'))[:40]}"
@@ -414,6 +410,30 @@ def _parse_yaml_documents(text: str):
         return list(yaml.load_all(text, Loader=BoundedSafeLoader))
     except (yaml.YAMLError, RecursionError, ValueError):
         return None
+
+
+def _kubernetes_pod_spec(document):
+    """Extract the PodSpec from supported Kubernetes workload resource shapes."""
+    spec = document.get("spec")
+    if not isinstance(spec, dict):
+        return None
+
+    kind = str(document.get("kind", "")).lower()
+    if kind == "cronjob":
+        job_template = spec.get("jobTemplate")
+        job_spec = job_template.get("spec") if isinstance(job_template, dict) else None
+        template = job_spec.get("template") if isinstance(job_spec, dict) else None
+    elif kind in {"deployment", "daemonset", "statefulset", "replicaset", "replicationcontroller", "job"}:
+        template = spec.get("template")
+    else:
+        template = spec.get("template")
+
+    if isinstance(template, dict):
+        pod_spec = template.get("spec")
+        return pod_spec if isinstance(pod_spec, dict) else None
+    if kind in {"pod", "podtemplate"}:
+        return spec
+    return None
 
 
 def _contains_kubernetes_resource(documents) -> bool:
