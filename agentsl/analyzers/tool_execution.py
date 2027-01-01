@@ -177,6 +177,10 @@ def _enclosing_scopes(node, parents):
         if isinstance(current, _FUNCTION_SCOPES):
             scopes.append(current)
             inside_function = True
+        elif isinstance(current, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            first_iter = current.generators[0].iter if current.generators else None
+            if first_iter is None or not _is_within_scope_part(node, first_iter, current, parents):
+                scopes.append(current)
         elif isinstance(current, ast.ClassDef):
             if not inside_function:
                 scopes.append(current)
@@ -185,6 +189,16 @@ def _enclosing_scopes(node, parents):
             break
         current = parents.get(current)
     return scopes
+
+
+def _is_within_scope_part(node, ancestor, boundary, parents):
+    """Check whether node is nested under ancestor before reaching boundary."""
+    current = node
+    while current is not None and current is not boundary:
+        if current is ancestor:
+            return True
+        current = parents.get(current)
+    return False
 
 
 def _symbols_for_scopes(scopes):
