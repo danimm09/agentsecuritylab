@@ -51,7 +51,18 @@ class SkillAnalyzer:
                     impact="Incomplete metadata can make skills harder to identify, review and govern consistently.",
                     remediation="Add a concise name and description to the skill frontmatter; document its trust assumptions."))
 
-            assets = [path for path in context.files if path == skill_file or root in path.parents]
+            if root == context.root:
+                # A root-level SKILL.md must not claim ownership of the entire project.
+                # Only standard skill asset directories are considered its supporting files.
+                assets = [skill_file]
+                for asset in context.files:
+                    if asset == skill_file or root not in asset.parents:
+                        continue
+                    relative_parts = asset.relative_to(root).parts
+                    if relative_parts and relative_parts[0].lower() in {"scripts", "references", "assets"}:
+                        assets.append(asset)
+            else:
+                assets = [path for path in context.files if path == skill_file or root in path.parents]
             for asset in assets:
                 if asset == skill_file or asset.suffix.lower() in SUPPORTED_SKILL_ASSETS:
                     asset_text = context.read_text(asset)
