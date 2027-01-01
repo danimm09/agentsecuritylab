@@ -371,3 +371,23 @@ def test_comprehension_first_iterator_uses_outer_builtin_scope(tmp_path):
     )
     findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
     assert any(item.rule_id == "ASL-EXEC-001" for item in findings)
+
+
+
+def test_secret_with_placeholder_substring_is_not_suppressed(tmp_path):
+    token = "ghp_" + "abcdef0123456789" + "fake"
+    (tmp_path / "credentials.txt").write_text(f"GITHUB_TOKEN={token}\n", encoding="utf-8")
+    findings = run_scan(tmp_path).findings
+    assert any(item.rule_id == "ASL-SECRET-003" for item in findings)
+    assert all(token not in item.evidence and token not in item.fingerprint for item in findings)
+
+
+def test_explicit_placeholder_values_remain_suppressed(tmp_path):
+    (tmp_path / "example.env").write_text(
+        "API_TOKEN=your_api_key\n"
+        "PASSWORD=changeme\n"
+        "ACCESS_TOKEN=$" + "{ACCESS_TOKEN}\n",
+        encoding="utf-8",
+    )
+    findings = run_scan(tmp_path).findings
+    assert not any(item.category == "secrets_exposure" for item in findings)
