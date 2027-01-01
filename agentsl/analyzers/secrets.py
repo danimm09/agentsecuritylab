@@ -25,7 +25,15 @@ PATTERNS = [
     ("ASL-SECRET-015", "Credential embedded in URL", re.compile(r"(?i)\bhttps?://[^/\s:@]+:([^@\s/]{8,})@[^\s]+"), "high"),
     ("ASL-SECRET-004", "Generic credential assignment", re.compile(r"(?i)\b(?:api[_-]?(?:key|token)|access[_-]?token|client[_-]?secret|password|passwd|secret|_?auth[_-]?token)\b[\"']?\s*[:=]\s*[\"']?([^\"'\s,;]{8,})"), "high"),
 ]
-PLACEHOLDER_WORDS = ("example", "placeholder", "changeme", "your_", "your-", "dummy", "fake", "redacted", "xxxxx", "replace_me", "test_only")
+PLACEHOLDER_PATTERNS = (
+    re.compile(r"(?i)^(?:example|placeholder|changeme|dummy|fake|redacted)$"),
+    re.compile(r"(?i)^(?:example|placeholder|changeme|dummy|fake|redacted)[_-].+$"),
+    re.compile(r"(?i)^your[_-].+$"),
+    re.compile(r"(?i)^replace[_-]?me(?:[-_.].*)?$"),
+    re.compile(r"(?i)^test[_-]?only(?:[-_.].*)?$"),
+    re.compile(r"(?i)^ASL[_-]TEST[_-]ONLY(?:[_-].*)?$"),
+    re.compile(r"(?i)^x{5,}$"),
+)
 
 
 class SecretAnalyzer:
@@ -64,7 +72,10 @@ class SecretAnalyzer:
                             impact="Exposed credentials may enable unauthorized access to services or infrastructure.",
                             remediation="Remove the value from source control, rotate it, and load secrets from a protected environment or secret manager.",
                             identity=f"{safe_line}|occurrence={occurrences[occurrence_key]}"))
-        output.message = "Recognized common secret patterns; custom formats may not be detected. Matched values are suppressed."
+        output.message = (
+            "Recognized common secret patterns in discovered text assets, including PEM/SSH private-key files. "
+            "Binary keystores and custom formats are not decrypted or inspected; matched values are suppressed."
+        )
         return output
 
 
@@ -82,6 +93,13 @@ def _redact_known_patterns(line: str) -> str:
 
 def _is_placeholder(value: str) -> bool:
     candidate = value.strip()
-    low = candidate.lower()
-    environment_reference = re.fullmatch(r"(?:\$\{[A-Za-z_][A-Za-z0-9_]*(?::-[^}]*)?\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%)", candidate)
-    return bool(environment_reference) or len(candidate) < 8 or any(word in low for word in PLACEHOLDER_WORDS) or candidate in {"123456789012", "012345678901"}
+    environment_reference = re.fullmatch(
+        r"(?:\$\{[A-Za-z_][A-Za-z0-9_]*(?::-[^}]*)?\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%)",
+        candidate,
+    )
+    return (
+        bool(environment_reference)
+        or len(candidate) < 8
+        or any(pattern.fullmatch(candidate) for pattern in PLACEHOLDER_PATTERNS)
+        or candidate in {"123456789012", "012345678901"}
+    )

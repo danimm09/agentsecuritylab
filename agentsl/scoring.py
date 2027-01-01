@@ -59,8 +59,22 @@ def _category_status(
     weight: float,
     applicable: bool,
     findings_for_category: list,
+    analyzer_status: str = "completed",
 ) -> dict:
     penalty = sum(SEVERITY_PENALTIES.get(f.severity, 0) for f in findings_for_category)
+    if analyzer_status == "error":
+        return {
+            "name": CATEGORY_LABELS.get(category, category),
+            "key": category,
+            "weight": weight,
+            "status": "error",
+            "status_label": "Incomplete",
+            "status_explanation": "The analyzer encountered an error. Findings may be partial and this category must not be interpreted as clean.",
+            "score": None,
+            "finding_count": len(findings_for_category),
+            "findings": [f.to_dict() for f in findings_for_category],
+            "remediation_hint": CATEGORY_REMEDIATION_HINTS.get(category, ""),
+        }
     raw_score = max(0.0, 100.0 - penalty)
     if not applicable:
         return {
@@ -128,7 +142,10 @@ def calculate_score(findings, analyzer_status):
             analyzer_info = analyzer_map.get(category, {})
             applicable = analyzer_info.get("applicable", False)
             cat_findings = [f for f in findings if f.category == category]
-            info = _category_status(category, weight, applicable, cat_findings)
+            info = _category_status(
+                category, weight, applicable, cat_findings,
+                analyzer_status=analyzer_info.get("status", "not_assessed"),
+            )
             category_details[category] = info
 
     if assessed_weight:

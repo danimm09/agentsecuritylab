@@ -241,6 +241,168 @@
       "id": "hard-benign-prompt-best-practices",
       "target": "corpus/hard-benign-prompt",
       "expected_rules": []
+    },
+    {
+      "id": "mcp-invalid-json-coverage",
+      "target": "corpus/mcp-invalid-json",
+      "expected_rules": [
+        "ASL-MCP-001"
+      ],
+      "expected_incomplete": true,
+      "expected_analyzer_errors": [
+        "agent-permissions",
+        "mcp-security"
+      ]
+    },
+    {
+      "id": "mcp-shell-launch",
+      "target": "corpus/mcp-shell-launch",
+      "expected_rules": [
+        "ASL-MCP-002"
+      ]
+    },
+    {
+      "id": "mcp-runner-unpinned",
+      "target": "corpus/mcp-runner-unpinned",
+      "expected_rules": [
+        "ASL-MCP-003"
+      ]
+    },
+    {
+      "id": "permissions-sensitive-capabilities",
+      "target": "corpus/permissions-sensitive",
+      "expected_rules": [
+        "ASL-AGENT-002",
+        "ASL-AGENT-003",
+        "ASL-AGENT-004"
+      ]
+    },
+    {
+      "id": "compose-host-access-and-isolation",
+      "target": "corpus/compose-host-access",
+      "expected_rules": [
+        "ASL-CONFIG-004",
+        "ASL-CONFIG-005",
+        "ASL-CONFIG-006",
+        "ASL-CONFIG-007",
+        "ASL-CONFIG-008"
+      ]
+    },
+    {
+      "id": "kubernetes-host-and-process-controls",
+      "target": "corpus/kubernetes-host-context",
+      "expected_rules": [
+        "ASL-CONFIG-010",
+        "ASL-CONFIG-011",
+        "ASL-CONFIG-012",
+        "ASL-CONFIG-014"
+      ]
+    },
+    {
+      "id": "python-execution-and-deserialization-apis",
+      "target": "corpus/execution-python-apis",
+      "expected_rules": [
+        "ASL-EXEC-002",
+        "ASL-EXEC-003",
+        "ASL-EXEC-004",
+        "ASL-EXEC-008",
+        "ASL-EXEC-009"
+      ]
+    },
+    {
+      "id": "javascript-execution-apis",
+      "target": "corpus/execution-javascript-apis",
+      "expected_rules": [
+        "ASL-EXEC-005",
+        "ASL-EXEC-006",
+        "ASL-EXEC-007"
+      ]
+    },
+    {
+      "id": "agent-skill-incomplete-metadata",
+      "target": "corpus/skills-incomplete-metadata",
+      "expected_rules": [
+        "ASL-SKILL-001"
+      ]
+    },
+    {
+      "id": "mcp-hidden-unicode-metadata",
+      "target": "corpus/mcp-hidden-unicode",
+      "expected_rules": [
+        "ASL-MCP-006",
+        "ASL-MCP-014"
+      ]
+    },
+    {
+      "id": "synthetic-secret-provider-patterns",
+      "target": "corpus/secret-literal",
+      "expected_rules": [
+        "ASL-SECRET-001",
+        "ASL-SECRET-002",
+        "ASL-SECRET-003",
+        "ASL-SECRET-005",
+        "ASL-SECRET-007",
+        "ASL-SECRET-008",
+        "ASL-SECRET-009",
+        "ASL-SECRET-010",
+        "ASL-SECRET-011",
+        "ASL-SECRET-012",
+        "ASL-SECRET-013",
+        "ASL-SECRET-014",
+        "ASL-SECRET-015"
+      ],
+      "generated_files": [
+        {
+          "path": "secrets.txt",
+          "parts": [
+            "-----BEGIN ",
+            "PRIVATE KEY-----\n",
+            "SYNTHETIC-NOT-A-KEY-000000000000000000000000000000\n",
+            "-----END ",
+            "PRIVATE KEY-----\n",
+            "AWS_ACCESS_KEY_ID=",
+            "AKIA",
+            "0000000000000000\n",
+            "GITHUB_TOKEN=",
+            "ghp_",
+            "000000000000000000000000000000000000\n",
+            "JWT=",
+            "eyJ",
+            "aaaaaaaaaaaa",
+            ".",
+            "eyJ",
+            "bbbbbbbbbbbb",
+            ".",
+            "cccccccccccccccc\n",
+            "GOOGLE_API_KEY=",
+            "AIza",
+            "000000000000000000000000000000000000\n",
+            "SLACK_TOKEN=",
+            "xoxb-",
+            "00000000000000000000000000000000\n",
+            "STRIPE_SECRET_KEY=",
+            "sk_live_",
+            "000000000000000000000000\n",
+            "GITLAB_TOKEN=",
+            "glpat-",
+            "000000000000000000000000\n",
+            "NPM_TOKEN=",
+            "npm_",
+            "00000000000000000000000000000000\n",
+            "PYPI_TOKEN=",
+            "pypi-",
+            "0000000000000000000000000000000000000000\n",
+            "ANTHROPIC_API_KEY=",
+            "sk-ant-",
+            "000000000000000000000000\n",
+            "Authorization: Bearer ",
+            "00000000000000000000000000000000\n",
+            "https://service:",
+            "ssssssssssssssssssssssss",
+            "@host.invalid/api\n"
+          ]
+        }
+      ]
     }
   ]
 }

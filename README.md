@@ -168,6 +168,23 @@ Suppressions must have a reason and future expiry. Review them periodically; do 
 
 A project may also define `[scan]` settings and `[[suppressions]]` in `.agentsl.toml`. See [`.agentsl.toml.example`](.agentsl.toml.example).
 
+## Validation and release readiness
+
+The project maintains a synthetic rule-regression corpus, not an independent accuracy benchmark. It currently has 49 cases and positive fixtures for 63 of 64 built-in rules; OSV-backed vulnerability reporting is exercised separately with a mocked advisory response. See [benchmark methodology](docs/benchmark.md) for what those figures do and do not mean.
+
+See [release readiness](docs/release-readiness.md) for the evidence required before a stable release and for the independent evaluation still needed before making precision/recall claims.
+
+## Policy-as-code CI gates
+
+Scan reports can be checked against a version-controlled TOML policy. This is separate from finding suppressions and does not change the report:
+
+```bash
+agentsl scan ./project --format json,sarif --output-dir ./security-report --allow-incomplete
+agentsl gate ./security-report/agentsl-report.json --policy ./examples/policy/strict.toml
+```
+
+The gate can enforce severity thresholds, minimum analyzer-category coverage, complete assessments, denied rule IDs and a maximum visible finding count. It returns a machine-readable JSON result and a CI exit code. See [policy-as-code documentation](docs/policy-as-code.md).
+
 ## Optional OSV advisory lookup
 
 The dependency analyzer inventories supported manifest/lockfile entries locally. To query OSV for exact versions, explicitly opt in:
