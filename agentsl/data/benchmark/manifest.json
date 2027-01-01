@@ -241,6 +241,97 @@
       "id": "hard-benign-prompt-best-practices",
       "target": "corpus/hard-benign-prompt",
       "expected_rules": []
+    },
+    {
+      "id": "mcp-invalid-json-coverage",
+      "target": "corpus/mcp-invalid-json",
+      "expected_rules": [
+        "ASL-MCP-001"
+      ],
+      "expected_incomplete": true,
+      "expected_analyzer_errors": [
+        "agent-permissions",
+        "mcp-security"
+      ]
+    },
+    {
+      "id": "mcp-shell-launch",
+      "target": "corpus/mcp-shell-launch",
+      "expected_rules": [
+        "ASL-MCP-002"
+      ]
+    },
+    {
+      "id": "mcp-runner-unpinned",
+      "target": "corpus/mcp-runner-unpinned",
+      "expected_rules": [
+        "ASL-MCP-003"
+      ]
+    },
+    {
+      "id": "permissions-sensitive-capabilities",
+      "target": "corpus/permissions-sensitive",
+      "expected_rules": [
+        "ASL-AGENT-002",
+        "ASL-AGENT-003",
+        "ASL-AGENT-004"
+      ]
+    },
+    {
+      "id": "compose-host-access-and-isolation",
+      "target": "corpus/compose-host-access",
+      "expected_rules": [
+        "ASL-CONFIG-004",
+        "ASL-CONFIG-005",
+        "ASL-CONFIG-006",
+        "ASL-CONFIG-007",
+        "ASL-CONFIG-008"
+      ]
+    },
+    {
+      "id": "kubernetes-host-and-process-controls",
+      "target": "corpus/kubernetes-host-context",
+      "expected_rules": [
+        "ASL-CONFIG-010",
+        "ASL-CONFIG-011",
+        "ASL-CONFIG-012",
+        "ASL-CONFIG-014"
+      ]
+    },
+    {
+      "id": "python-execution-and-deserialization-apis",
+      "target": "corpus/execution-python-apis",
+      "expected_rules": [
+        "ASL-EXEC-002",
+        "ASL-EXEC-003",
+        "ASL-EXEC-004",
+        "ASL-EXEC-008",
+        "ASL-EXEC-009"
+      ]
+    },
+    {
+      "id": "javascript-execution-apis",
+      "target": "corpus/execution-javascript-apis",
+      "expected_rules": [
+        "ASL-EXEC-005",
+        "ASL-EXEC-006",
+        "ASL-EXEC-007"
+      ]
+    },
+    {
+      "id": "agent-skill-incomplete-metadata",
+      "target": "corpus/skills-incomplete-metadata",
+      "expected_rules": [
+        "ASL-SKILL-001"
+      ]
+    },
+    {
+      "id": "mcp-hidden-unicode-metadata",
+      "target": "corpus/mcp-hidden-unicode",
+      "expected_rules": [
+        "ASL-MCP-006",
+        "ASL-MCP-014"
+      ]
     }
   ]
 }

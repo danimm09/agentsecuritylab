@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "remote": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@acme/agent-server"
+      ]
+    }
+  }
+}
