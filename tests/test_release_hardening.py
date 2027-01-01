@@ -1164,3 +1164,28 @@ def test_benchmark_generated_fixture_case_covers_all_secret_provider_rules(repo_
     assert set(case["expected_rules"]) == secret_rules
     assert set(case["detected_rules"]) == secret_rules
     assert case["generated_fixture_files"] == 1
+
+
+
+def test_benchmark_generated_files_reject_invalid_unicode(tmp_path):
+    from agentsl.benchmark import run_benchmark
+
+    target = tmp_path / "corpus" / "generated"
+    target.mkdir(parents=True)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "version": "test",
+        "name": "invalid generated Unicode",
+        "cases": [{
+            "id": "invalid-unicode",
+            "target": "corpus/generated",
+            "expected_rules": [],
+            "generated_files": [{
+                "path": "input.txt",
+                "parts": [chr(0xD800)],
+            }],
+        }],
+    }), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="valid UTF-8"):
+        run_benchmark(manifest)
