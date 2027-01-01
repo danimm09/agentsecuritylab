@@ -174,6 +174,7 @@ def _yaml_memory_reviews(text: str):
 
         child_lines = []
         sibling_control = False
+        disabled_in_object = False
         for following in lines[index + 1:]:
             stripped = following.strip()
             if not stripped or stripped.startswith("#"):
@@ -188,7 +189,11 @@ def _yaml_memory_reviews(text: str):
                 continue
             if current_indent > indent:
                 child_lines.append(following)
+                if re.match(r"(?i)^\\s*enabled\\s*:\\s*(?:false|no|off)\\b", following):
+                    disabled_in_object = True
 
+        if disabled_in_object:
+            continue
         nested_control = any(
             re.match(r"^\s*(" + "|".join(re.escape(key) for key in CONTROL_MARKERS) + r")\s*:", child, flags=re.IGNORECASE)
             for child in child_lines
