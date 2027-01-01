@@ -22,7 +22,7 @@ DANGEROUS_CAPABILITIES = {
     "shell": ("shell", "terminal", "command_execution", "exec", "run_command"),
     "network": ("network", "internet", "http", "outbound_network"),
 }
-CONFIG_NAME_HINTS = ("agent", "permission", "config", "settings", "manifest", "mcp")
+CONFIG_NAME_HINTS = ("agent", "permission", "mcp")
 
 
 class PermissionAnalyzer:
