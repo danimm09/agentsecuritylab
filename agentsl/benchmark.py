@@ -48,7 +48,12 @@ def _validate_generated_files(value, case_id: str) -> list[tuple[str, str]]:
         if not isinstance(parts, list) or not parts or len(parts) > 1000 or any(not isinstance(part, str) for part in parts):
             raise ValueError(f"Benchmark case {case_id} generated file parts must be an array of at most 1000 strings")
         text = "".join(parts)
-        encoded_size = len(text.encode("utf-8"))
+        try:
+            encoded_size = len(text.encode("utf-8", errors="strict"))
+        except UnicodeEncodeError as exc:
+            raise ValueError(
+                f"Benchmark case {case_id} generated file parts must be valid UTF-8 text"
+            ) from exc
         total_bytes += encoded_size
         if total_bytes > 2 * 1024 * 1024:
             raise ValueError(f"Benchmark case {case_id} generated files exceed the 2 MB limit")
