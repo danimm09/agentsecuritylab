@@ -256,3 +256,43 @@ def test_disabled_yaml_memory_is_not_reported_as_persistent(tmp_path):
     )
     result = run_scan(tmp_path)
     assert not any(item.rule_id == "ASL-MEMORY-001" for item in result.findings)
+
+
+
+def test_custom_subclass_of_yaml_safe_loader_is_not_flagged(tmp_path):
+    (tmp_path / "parser.py").write_text(
+        "import yaml\n"
+        "class BoundedSafeLoader(yaml.SafeLoader):\n"
+        "    pass\n"
+        "data = yaml.load_all(source, Loader=BoundedSafeLoader)\n",
+        encoding="utf-8",
+    )
+    findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
+    assert not any(item.rule_id == "ASL-EXEC-008" for item in findings)
+
+
+def test_yaml_memory_does_not_inherit_controls_from_unrelated_nested_section(tmp_path):
+    (tmp_path / "agent-memory.yaml").write_text(
+        "memory: true\nunrelated:\n  retention: 86400\n",
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    assert any(item.rule_id == "ASL-MEMORY-001" for item in result.findings)
+
+
+def test_yaml_memory_accepts_direct_parent_controls(tmp_path):
+    (tmp_path / "agent-memory.yaml").write_text(
+        "memory: true\nretention:\n  ttl: 86400\nprovenance: required\n",
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    assert not any(item.rule_id == "ASL-MEMORY-001" for item in result.findings)
+
+
+def test_yaml_memory_object_accepts_its_own_nested_controls(tmp_path):
+    (tmp_path / "agent-memory.yaml").write_text(
+        "memory:\n  enabled: true\n  retention:\n    ttl: 86400\n",
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    assert not any(item.rule_id == "ASL-MEMORY-001" for item in result.findings)
