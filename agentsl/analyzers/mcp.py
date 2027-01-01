@@ -130,7 +130,6 @@ class MCPAnalyzer:
                 counts = Counter(str(tool.get("name", "")) for tool in tools)
                 for tool in tools:
                     tool_name = str(tool.get("name", "unnamed"))
-                    metadata = json.dumps(tool, ensure_ascii=False, sort_keys=True)
                     normalized_metadata = _normalize_metadata_text(tool)
                     if _has_hidden_format_controls(tool):
                         output.findings.append(make_finding(
