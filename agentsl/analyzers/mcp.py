@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shlex
+from urllib.parse import urlsplit
 from collections import Counter
 from typing import Any
 
@@ -65,7 +67,7 @@ class MCPAnalyzer:
                     output.errors.append(f"{context.relative(path)}: strict JSON parsing failed; MCP coverage is incomplete.")
                 continue
             servers_in_file = _find_servers(data)
-            tools_in_file = extract_tool_definitions(data)
+            tools_in_file = extract_tool_definitions(data, allow_top_level=is_named_mcp)
             if not (is_named_mcp or servers_in_file or tools_in_file):
                 continue
             output.files_examined += 1
@@ -87,7 +89,7 @@ class MCPAnalyzer:
                         line=_line_of(text, '"command"'), evidence=f"server={server_name}; shell interpreter pattern detected",
                         impact="Shell interpretation can turn untrusted configuration or arguments into command execution.",
                         remediation="Prefer a fixed executable and explicit argument list. Validate all inputs and avoid shell interpreters."))
-                if any(x in lowered for x in ("npx", "pnpm dlx", "bunx", "uvx")) and not any(x in lowered for x in ("@", "==")):
+                if _runner_package_is_unpinned(command, args):
                     output.findings.append(make_finding(
                         rule_id="ASL-MCP-003", title="MCP runner may resolve an unpinned package",
                         description=f"MCP server '{server_name}' uses a package runner without an obvious pinned version.",
@@ -96,7 +98,7 @@ class MCPAnalyzer:
                         impact="Unpinned package resolution can introduce supply-chain drift between installations.",
                         remediation="Pin the package to a reviewed version or immutable artifact and verify its integrity."))
                 url = str(config.get("url", ""))
-                if url.startswith("http://"):
+                if url and urlsplit(url).scheme.lower() == "http":
                     output.findings.append(make_finding(
                         rule_id="ASL-MCP-004", title="MCP endpoint uses unencrypted HTTP",
                         description=f"MCP server '{server_name}' declares an HTTP endpoint.", severity="medium", confidence="high",
@@ -206,21 +208,19 @@ class MCPAnalyzer:
         return output
 
 
-def extract_tool_definitions(data: Any) -> list[dict]:
-    """Recognize exported tools/list results and tools embedded in server inventories.
-
-    The nested form is intentionally limited to the known MCP server envelope
-    keys handled by ``_find_servers``; this avoids treating arbitrary ``tools``
-    arrays elsewhere in a project JSON document as MCP definitions.
-    """
+def extract_tool_definitions(data: Any, *, allow_top_level: bool = False) -> list[dict]:
+    """Recognize MCP tool exports, not arbitrary application JSON fields named tools."""
     candidates: list[Any] = []
     if isinstance(data, dict):
-        if isinstance(data.get("tools"), list):
+        if allow_top_level and isinstance(data.get("tools"), list):
             candidates.extend(data["tools"])
-        if isinstance(data.get("result"), dict) and isinstance(data["result"].get("tools"), list):
-            candidates.extend(data["result"]["tools"])
-        if isinstance(data.get("data"), dict) and isinstance(data["data"].get("tools"), list):
-            candidates.extend(data["data"]["tools"])
+        is_json_rpc = data.get("jsonrpc") == "2.0"
+        if (allow_top_level or is_json_rpc) and isinstance(data.get("result"), dict):
+            if isinstance(data["result"].get("tools"), list):
+                candidates.extend(data["result"]["tools"])
+        if allow_top_level and isinstance(data.get("data"), dict):
+            if isinstance(data["data"].get("tools"), list):
+                candidates.extend(data["data"]["tools"])
         for _server_name, config in _find_servers(data):
             if isinstance(config, dict) and isinstance(config.get("tools"), list):
                 candidates.extend(config["tools"])
@@ -239,7 +239,8 @@ def tool_inventory(context) -> list[dict]:
             data = strict_json_loads(text)
         except (json.JSONDecodeError, ValueError):
             continue
-        for tool in extract_tool_definitions(data):
+        is_named_mcp = path.name.lower() in MCP_NAMES or ("mcp" in path.name.lower() and path.suffix.lower() == ".json")
+        for tool in extract_tool_definitions(data, allow_top_level=is_named_mcp):
             canonical = json.dumps(tool, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
             inventory.append({"source": context.relative(path), "name": tool["name"],
                               "hash": hashlib.sha256(canonical.encode("utf-8")).hexdigest(), "definition": tool})
@@ -278,6 +279,76 @@ def _schema_is_permissive(schema: dict) -> bool:
         if isinstance(branches, list) and any(isinstance(branch, dict) and _schema_is_permissive(branch) for branch in branches):
             return True
     return False
+
+
+def _runner_package_is_unpinned(command: Any, args: list[Any]) -> bool:
+    """Return True when a recognized package runner has no exact package version."""
+    raw_tokens: list[str] = []
+    if isinstance(command, str) and command.strip():
+        try:
+            raw_tokens.extend(shlex.split(command))
+        except ValueError:
+            raw_tokens.extend(command.split())
+    raw_tokens.extend(str(item) for item in args)
+    if not raw_tokens:
+        return False
+
+    runner_index = None
+    runner = None
+    for index, token in enumerate(raw_tokens):
+        executable = token.replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if executable in {"npx", "pnpm", "bunx", "bunx.exe", "uvx"}:
+            runner_index, runner = index, executable
+            break
+    if runner_index is None:
+        return False
+
+    index = runner_index + 1
+    if runner == "pnpm":
+        if index >= len(raw_tokens) or raw_tokens[index].lower() != "dlx":
+            return False
+        index += 1
+
+    package_spec = None
+    value_options = {"--package", "-p", "--from"}
+    while index < len(raw_tokens):
+        token = raw_tokens[index]
+        if token in value_options:
+            index += 1
+            if index < len(raw_tokens):
+                package_spec = raw_tokens[index]
+            break
+        if token.startswith("--package=") or token.startswith("--from="):
+            package_spec = token.split("=", 1)[1]
+            break
+        if token in {"-y", "--yes", "--quiet", "-q", "--silent", "--no"}:
+            index += 1
+            continue
+        if token.startswith("-"):
+            index += 1
+            continue
+        package_spec = token
+        break
+
+    if not package_spec:
+        return True
+    spec = package_spec.strip().strip("'\"")
+    if runner == "uvx":
+        match = re.fullmatch(r"[A-Za-z0-9_.-]+(?:\[[A-Za-z0-9_,.-]+\])?==([0-9]+(?:\.[0-9]+){1,2}(?:[-+][A-Za-z0-9.-]+)?)", spec)
+        return match is None
+
+    # A scoped npm package starts with @scope/name. Only a second @ after the
+    # slash can introduce a version; the scope marker alone is not a pin.
+    version_marker = spec.rfind("@")
+    if spec.startswith("@"):
+        slash = spec.find("/")
+        has_version = slash >= 0 and version_marker > slash
+    else:
+        has_version = version_marker > 0
+    if not has_version:
+        return True
+    version = spec[version_marker + 1:]
+    return re.fullmatch(r"v?[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?", version) is None
 
 
 def _find_servers(data: Any) -> list[tuple[str, Any]]:
