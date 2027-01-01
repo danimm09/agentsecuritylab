@@ -1,0 +1,7 @@
+[policy]
+fail_on = "high"
+minimum_coverage = 80
+require_complete = true
+deny_rules = []
+max_findings = 50
+max_suppressed_findings = 0
