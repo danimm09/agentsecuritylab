@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path, PurePosixPath, PureWindowsPath
 import tempfile
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from agentsl.engine import run_scan
 from agentsl.json_utils import strict_json_loads
