@@ -250,6 +250,7 @@
       ],
       "expected_incomplete": true,
       "expected_analyzer_errors": [
+        "agent-permissions",
         "mcp-security"
       ]
     },
