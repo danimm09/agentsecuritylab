@@ -18,9 +18,9 @@ For each case, the manifest lists expected rule IDs. The runner compares expecte
 
 ## Current dataset
 
-The corpus contains **47 synthetic fixtures** (the original 22 cases, subsequent regression cases, and nine rule-coverage cases) covering:
+The corpus contains **48 synthetic fixtures** (the original 22 cases, subsequent regression cases, and nine rule-coverage cases) covering:
 
-- **MCP tool security**: malformed JSON, shell launchers, unpinned package runners, poisoning indicators, duplicate names, cross-inventory name reuse, missing/malformed/valid input schemas, destructive operations, excessive permissions, unencrypted HTTP, embedded credentials, benign restricted configurations.
+- **MCP tool security**: malformed JSON, shell launchers, unpinned package runners, hidden Unicode metadata and instruction-override indicators, duplicate names, cross-inventory name reuse, missing/malformed/valid input schemas, destructive operations, excessive permissions, unencrypted HTTP, embedded credentials, benign restricted configurations.
 - **Agent Skills**: remote code execution patterns, incomplete metadata, benign skills.
 - **Permissions**: wildcard/unrestricted declarations, sensitive filesystem/shell/network grants, least-privilege examples.
 - **Secrets**: literal credential assignments, environment variable references, hard benign placeholders.
