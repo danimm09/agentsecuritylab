@@ -93,7 +93,8 @@ def test_policy_loader_accepts_valid_toml_and_normalizes_rule_ids(tmp_path):
         'minimum_coverage = 82.5\n'
         'require_complete = true\n'
         'deny_rules = ["ASL-MCP-014", "ASL-EXEC-009"]\n'
-        'max_findings = 12\n',
+        'max_findings = 12\n'
+        'max_suppressed_findings = 0\n',
         encoding="utf-8",
     )
     policy = load_policy(policy_file)
@@ -102,6 +103,7 @@ def test_policy_loader_accepts_valid_toml_and_normalizes_rule_ids(tmp_path):
     assert policy.require_complete is True
     assert policy.deny_rules == ("ASL-MCP-014", "ASL-EXEC-009")
     assert policy.max_findings == 12
+    assert policy.max_suppressed_findings == 0
 
 
 @pytest.mark.parametrize(
@@ -112,6 +114,7 @@ def test_policy_loader_accepts_valid_toml_and_normalizes_rule_ids(tmp_path):
         ('[policy]\nrequire_complete = "yes"\n', "require_complete"),
         ('[policy]\ndeny_rules = ["ASL-NOT-REAL-999"]\n', "unknown rule ID"),
         ('[policy]\nmax_findings = -1\n', "max_findings"),
+        ('[policy]\nmax_suppressed_findings = -1\n', "max_suppressed_findings"),
         ('[policy]\nunknown_setting = true\n', "Unknown policy setting"),
         ('[scan]\nmax_files = 100\n', re.escape("only a [policy] table")),
     ],
@@ -179,4 +182,22 @@ def test_unknown_severity_fails_closed_for_any_active_threshold():
 def test_unknown_severity_is_ignored_only_when_threshold_is_never():
     result = _result(findings=[_finding("ASL-MCP-014", "unknown")])
     gate = evaluate_policy(result, PolicyConfig(fail_on="never"))
+    assert gate["ok"] is True
+
+
+
+def test_policy_can_reject_suppressed_findings():
+    result = _result(suppressed=[
+        {"reason": "temporary", "expires": "2027-06-30"}
+    ])
+    gate = evaluate_policy(result, PolicyConfig(max_suppressed_findings=0))
+    assert gate["ok"] is False
+    assert gate["violations"][0]["code"] == "maximum_suppressed_findings"
+
+
+def test_policy_suppressed_finding_limit_allows_configured_count():
+    result = _result(suppressed=[
+        {"reason": "temporary", "expires": "2027-06-30"}
+    ])
+    gate = evaluate_policy(result, PolicyConfig(max_suppressed_findings=1))
     assert gate["ok"] is True
