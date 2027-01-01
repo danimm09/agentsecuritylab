@@ -504,6 +504,10 @@ def test_generic_config_yaml_without_permission_declarations_is_not_incomplete(t
         "api:\n  timeout: 15\nsecrets:\n  token: example_value\n",
         encoding="utf-8",
     )
+    (tmp_path / "agent-memory.yaml").write_text(
+        "memory: true\nretention: 3600\n",
+        encoding="utf-8",
+    )
     original_import = builtins.__import__
 
     def import_without_yaml(name, *args, **kwargs):
