@@ -61,39 +61,16 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      - name: Enforce scan completion and security policy
+      - name: Enforce scan completion and policy gate
         if: always()
         env:
           SCAN_OUTCOME: ${{ steps.scan.outcome }}
+        shell: bash
         run: |
           if [ "$SCAN_OUTCOME" != "success" ]; then
             echo "AgentSecurityLab scan failed or was incomplete. Review the uploaded report artifact."
             exit 1
           fi
-          python - <<'PY'
-          import json
-          from pathlib import Path
-
-          report_path = Path("agentsl-scan-report/agentsl-report.json")
-          if not report_path.is_file():
-              raise SystemExit("AgentSecurityLab did not produce its JSON report")
-          report = json.loads(report_path.read_text(encoding="utf-8"))
-          summary = report.get("summary", {})
-          discovery = summary.get("discovery", {})
-          score = report.get("score", {})
-          if (discovery.get("truncated") or discovery.get("read_errors")
-                  or discovery.get("symlinks_skipped") or summary.get("discovery_errors")
-                  or summary.get("read_errors") or summary.get("derived_diagnostics")
-                  or score.get("assessment_state") != "complete"):
-              raise SystemExit("The security scan did not inspect the complete repository")
-          if summary.get("suppressed_findings", 0):
-              raise SystemExit("The repository self-scan does not allow suppressed findings")
-          if any(item.get("status") == "error" for item in report.get("analyzer_status", [])):
-              raise SystemExit("One or more security analyzers failed")
-          counts = summary.get("severity_counts", {})
-          critical = counts.get("critical", 0)
-          high = counts.get("high", 0)
-          if critical or high:
-              raise SystemExit(f"Found {critical} critical and {high} high findings")
-          print(f"No critical/high findings; scan complete (critical={critical}, high={high})")
-          PY
+          agentsl gate agentsl-scan-report/agentsl-report.json \
+            --policy .agentsl-policy.toml \
+            --output agentsl-scan-report/policy-gate.json
