@@ -72,7 +72,7 @@ def test_benchmark_corpus_runs_and_documents_limitations(repo_root):
     from agentsl.benchmark import run_benchmark
 
     report = run_benchmark(repo_root / "benchmarks" / "manifest.json")
-    assert report["case_count"] == 38
+    assert report["case_count"] == 47
     failed_cases = [case for case in report["cases"] if not case["ok"]]
     assert report["ok"] is True, failed_cases
     assert report["micro"]["false_positive"] == 0
