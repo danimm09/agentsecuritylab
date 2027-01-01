@@ -68,17 +68,26 @@ class ToolExecutionAnalyzer:
         results = []
         tree = ast.parse(source, filename=context.relative(path))
         module_aliases, imported_names = _import_aliases(tree)
-        shadowed = _bound_names(tree)
         safe_loader_names = _safe_yaml_loader_names(tree, module_aliases, imported_names)
+        parents = {
+            child: parent
+            for parent in ast.walk(tree)
+            for child in ast.iter_child_nodes(parent)
+        }
 
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
 
-            resolved = _resolve_call_name(node.func, module_aliases, imported_names)
+            scope_chain = _enclosing_scopes(node, parents)
+            local_bindings, visible_modules, visible_imports = _symbols_for_scopes(scope_chain)
+            resolved = _resolve_call_name(node.func, visible_modules, visible_imports)
             builtin_name = None
             if isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec"}:
-                if node.func.id not in shadowed:
+                imported_builtin = visible_imports.get(node.func.id)
+                if imported_builtin in {"builtins.eval", "builtins.exec"}:
+                    builtin_name = imported_builtin
+                elif node.func.id not in local_bindings:
                     builtin_name = f"builtins.{node.func.id}"
             elif resolved in {"builtins.eval", "builtins.exec"}:
                 builtin_name = resolved
@@ -150,22 +159,129 @@ def _import_aliases(tree):
     return module_aliases, imported_names
 
 
-def _bound_names(tree):
-    """Return names bound anywhere in the module; conservatively avoid builtin-name FPs."""
-    names = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-            names.add(node.id)
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            names.add(node.name)
-        elif isinstance(node, ast.arg):
-            names.add(node.arg)
-        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+_FUNCTION_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+_SCOPE_TYPES = (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef,
+                ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
+def _enclosing_scopes(node, parents):
+    """Return lexical scopes from inner to outer, excluding class scopes inside methods."""
+    scopes = []
+    inside_function = False
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(current, _FUNCTION_SCOPES):
+            scopes.append(current)
+            inside_function = True
+        elif isinstance(current, ast.ClassDef):
+            if not inside_function:
+                scopes.append(current)
+        elif isinstance(current, ast.Module):
+            scopes.append(current)
+            break
+        current = parents.get(current)
+    return scopes
+
+
+def _symbols_for_scopes(scopes):
+    """Merge visible names/imports while preserving inner-scope shadowing."""
+    bound_names = set()
+    module_aliases = {}
+    imported_names = {}
+    for scope in scopes:
+        local_bound, local_modules, local_imports = _scope_symbols(scope)
+        for name in local_bound:
+            if name not in bound_names and name not in imported_names and name not in module_aliases:
+                bound_names.add(name)
+        for name, value in local_modules.items():
+            if name not in bound_names and name not in imported_names and name not in module_aliases:
+                module_aliases[name] = value
+        for name, value in local_imports.items():
+            if name not in bound_names and name not in imported_names and name not in module_aliases:
+                imported_names[name] = value
+    return bound_names, module_aliases, imported_names
+
+
+def _scope_symbols(scope):
+    """Collect names bound directly in one lexical scope, not nested scopes."""
+    bound = set()
+    module_aliases = {}
+    imported_names = {}
+    global_names = set()
+    nonlocal_names = set()
+
+    if isinstance(scope, ast.FunctionDef) or isinstance(scope, ast.AsyncFunctionDef):
+        arguments = (
+            scope.args.posonlyargs + scope.args.args + scope.args.kwonlyargs
+            + ([scope.args.vararg] if scope.args.vararg else [])
+            + ([scope.args.kwarg] if scope.args.kwarg else [])
+        )
+        bound.update(argument.arg for argument in arguments)
+        body = scope.body
+    elif isinstance(scope, ast.Lambda):
+        arguments = (
+            scope.args.posonlyargs + scope.args.args + scope.args.kwonlyargs
+            + ([scope.args.vararg] if scope.args.vararg else [])
+            + ([scope.args.kwarg] if scope.args.kwarg else [])
+        )
+        bound.update(argument.arg for argument in arguments)
+        body = [scope.body]
+    elif isinstance(scope, ast.ClassDef):
+        body = scope.body
+    elif isinstance(scope, ast.Module):
+        body = scope.body
+    elif isinstance(scope, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+        body = []
+        for generator in scope.generators:
+            body.extend([generator.target, *generator.ifs])
+            body.append(generator.iter)
+        if isinstance(scope, ast.DictComp):
+            body.extend([scope.key, scope.value])
+        else:
+            body.append(scope.elt)
+    else:
+        return bound, module_aliases, imported_names
+
+    def visit(node):
+        if isinstance(node, _SCOPE_TYPES) and node is not scope:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                bound.add(node.name)
+            return
+        if isinstance(node, ast.Global):
+            global_names.update(node.names)
+            return
+        if isinstance(node, ast.Nonlocal):
+            nonlocal_names.update(node.names)
+            return
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            bound.add(node.id)
+        elif isinstance(node, ast.Import):
             for alias in node.names:
-                names.add(alias.asname or alias.name.split(".", 1)[0])
+                name = alias.asname or alias.name.split(".", 1)[0]
+                bound.add(name)
+                imported_module = alias.name if alias.asname else alias.name.split(".", 1)[0]
+                module_aliases[name] = imported_module
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                name = alias.asname or alias.name
+                if alias.name == "*":
+                    continue
+                bound.add(name)
+                imported_names[name] = f"{node.module}.{alias.name}"
         elif isinstance(node, ast.ExceptHandler) and node.name:
-            names.add(node.name)
-    return names
+            bound.add(node.name)
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    for item in body:
+        visit(item)
+
+    # global/nonlocal declarations redirect bindings to another scope.
+    bound.difference_update(global_names | nonlocal_names)
+    for name in global_names | nonlocal_names:
+        module_aliases.pop(name, None)
+        imported_names.pop(name, None)
+    return bound, module_aliases, imported_names
 
 
 def _resolve_call_name(func, module_aliases, imported_names):
