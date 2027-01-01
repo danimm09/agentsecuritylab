@@ -322,7 +322,7 @@ def test_packaged_benchmark_manifest_is_present_for_installed_cli():
     args = build_parser().parse_args(["benchmark"])
     assert args.manifest.is_file()
     result = run_benchmark(args.manifest)
-    assert result["case_count"] == 47
+    assert result["case_count"] == 48
 
 
 def test_report_rejects_extreme_integer_values_without_overflow(tmp_path):
