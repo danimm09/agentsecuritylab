@@ -18,7 +18,7 @@ For each case, the manifest lists expected rule IDs. The runner compares expecte
 
 ## Current dataset
 
-The corpus contains **48 synthetic fixtures** (the original 22 cases, subsequent regression cases, and nine rule-coverage cases) covering:
+The corpus contains **49 synthetic fixtures** (the original 22 cases, subsequent regression cases, and nine rule-coverage cases) covering:
 
 - **MCP tool security**: malformed JSON, shell launchers, unpinned package runners, hidden Unicode metadata and instruction-override indicators, duplicate names, cross-inventory name reuse, missing/malformed/valid input schemas, destructive operations, excessive permissions, unencrypted HTTP, embedded credentials, benign restricted configurations.
 - **Agent Skills**: remote code execution patterns, incomplete metadata, benign skills.
@@ -35,7 +35,7 @@ Benign counterparts cover least privilege, environment-variable references, safe
 
 ## Interpretation
 
-A positive-fixture rule-coverage figure describes which rule IDs have at least one authored positive example; it is not the fraction of all possible behaviors tested. The OSV-backed dependency finding is exercised separately with a mocked advisory response rather than a network-dependent fixture. Secret-pattern variants are also exercised by unit tests using generated synthetic values. A perfect score means only that the current scanner matched the expected IDs in these authored fixtures. The corpus is curated and not independently labeled; it does not estimate real-world precision, recall, exploitability, prevalence or overall security posture. It can encode accidental assumptions if fixtures and rule code are developed together.
+A positive-fixture rule-coverage figure describes which rule IDs have at least one authored positive example; it is not the fraction of all possible behaviors tested. The OSV-backed dependency finding is exercised separately with a mocked advisory response rather than a network-dependent fixture. Secret-pattern variants are exercised by both an ephemeral generated benchmark case and unit tests. The generated case assembles synthetic token-shaped values from fragments in a temporary directory; full token strings are not stored in the repository. A perfect score means only that the current scanner matched the expected IDs in these authored fixtures. The corpus is curated and not independently labeled; it does not estimate real-world precision, recall, exploitability, prevalence or overall security posture. It can encode accidental assumptions if fixtures and rule code are developed together.
 
 ### Dataset separation
 
