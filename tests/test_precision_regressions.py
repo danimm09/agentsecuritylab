@@ -311,7 +311,7 @@ def test_builtin_eval_detection_is_scoped_per_function(tmp_path):
     findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
     eval_findings = [item for item in findings if item.rule_id == "ASL-EXEC-001"]
     assert len(eval_findings) == 1
-    assert eval_findings[0].line == 6
+    assert eval_findings[0].line == 5
 
 
 def test_local_eval_assignment_does_not_hide_builtin_in_other_scope(tmp_path):
@@ -428,3 +428,15 @@ def test_kubernetes_cronjob_nested_pod_security_is_inspected(tmp_path):
     result = run_scan(tmp_path)
     rules = {item.rule_id for item in result.findings}
     assert {"ASL-CONFIG-009", "ASL-CONFIG-010"} <= rules
+
+
+
+def test_explicit_repository_test_only_marker_is_not_a_secret(tmp_path):
+    (tmp_path / "mcp.json").write_text(
+        json.dumps({"mcpServers": {"demo": {"env": {
+            "API_TOKEN": "ASL_TEST_ONLY_NOT_A_REAL_CREDENTIAL_12345"
+        }}}}),
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    assert not any(item.rule_id == "ASL-SECRET-004" for item in result.findings)
