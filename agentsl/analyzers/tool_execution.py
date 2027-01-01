@@ -138,7 +138,9 @@ def _import_aliases(tree):
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                module_aliases[alias.asname or alias.name.split(".", 1)[0]] = alias.name
+                bound_name = alias.asname or alias.name.split(".", 1)[0]
+                imported_module = alias.name if alias.asname else alias.name.split(".", 1)[0]
+                module_aliases[bound_name] = imported_module
         elif isinstance(node, ast.ImportFrom) and node.module:
             for alias in node.names:
                 imported_names[alias.asname or alias.name] = f"{node.module}.{alias.name}"
