@@ -19,9 +19,10 @@ TEXT_SUFFIXES = {
     ".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".jsonc",
     ".toml", ".yaml", ".yml", ".ini", ".cfg", ".conf", ".env", ".md", ".txt",
     ".sh", ".bash", ".zsh", ".dockerfile", ".xml", ".properties", ".lock", ".sql",
+    ".pem", ".key", ".crt", ".cer",
 }
 VISIBLE_HIDDEN_DIRS = {
-    ".agents", ".claude", ".codex", ".cursor", ".gemini", ".github",
+    ".agents", ".claude", ".codex", ".cursor", ".gemini", ".github", ".ssh",
     ".opencode", ".roo", ".continue", ".aider", ".windsurf", ".vscode",
 }
 VISIBLE_HIDDEN_FILES = {
@@ -33,6 +34,7 @@ SPECIAL_NAMES = {
     ".git-credentials", "requirements.txt", "Pipfile",
     "poetry.lock", "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
     "SKILL.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "CODEX.md",
+    "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
     "pnpm-lock.yaml", "yarn.lock", "bun.lock",
 }
 MAX_CONFIG_BYTES = 64 * 1024

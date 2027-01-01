@@ -322,7 +322,7 @@ def test_packaged_benchmark_manifest_is_present_for_installed_cli():
     args = build_parser().parse_args(["benchmark"])
     assert args.manifest.is_file()
     result = run_benchmark(args.manifest)
-    assert result["case_count"] == 38
+    assert result["case_count"] == 47
 
 
 def test_report_rejects_extreme_integer_values_without_overflow(tmp_path):
@@ -932,3 +932,151 @@ def test_mcp_baseline_verification_refuses_malformed_tool_export(tmp_path):
     tools.write_text('{"tools": [', encoding="utf-8")
     with pytest.raises(ValueError, match="malformed or ambiguous JSON"):
         verify_mcp_baseline(target, baseline)
+
+
+
+def test_benchmark_accepts_expected_incomplete_mcp_input(tmp_path):
+    from agentsl.benchmark import run_benchmark
+
+    target = tmp_path / "corpus" / "invalid-mcp"
+    target.mkdir(parents=True)
+    (target / ".mcp.json").write_text('{"mcpServers":{"broken": }}', encoding="utf-8")
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "version": "test",
+        "name": "expected incomplete MCP parser case",
+        "cases": [{
+            "id": "invalid-mcp",
+            "target": "corpus/invalid-mcp",
+            "expected_rules": ["ASL-MCP-001"],
+            "expected_incomplete": True,
+            "expected_analyzer_errors": ["agent-permissions", "mcp-security"],
+        }],
+    }), encoding="utf-8")
+
+    report = run_benchmark(manifest)
+    assert report["ok"] is True, report["cases"]
+    assert report["cases"][0]["incomplete_state_match"] is True
+    assert report["cases"][0]["analyzer_errors_match"] is True
+
+
+def test_secret_analyzer_covers_common_provider_formats_without_exposing_values(tmp_path):
+    # Synthetic repeat-only values are intentionally non-usable; they exercise format
+    # matching without embedding real credentials in the repository.
+    private_key_marker = "-----BEGIN " + "PRIVATE KEY" + "-----"
+    aws_key = "AKIA" + ("0" * 16)
+    github_token = "ghp_" + ("a" * 32)
+    jwt = ".".join(["eyJ" + ("a" * 12), "eyJ" + ("b" * 12), "c" * 16])
+    google_key = "AIza" + ("A" * 32)
+    slack_token = "xoxb-" + ("0" * 32)
+    stripe_key = "sk_live_" + ("0" * 24)
+    gitlab_token = "glpat-" + ("0" * 24)
+    npm_token = "npm_" + ("0" * 32)
+    pypi_token = "pypi-" + ("0" * 40)
+    anthropic_key = "sk-ant-" + ("0" * 24)
+    bearer_token = "Bearer " + ("0" * 32)
+    url_credential = "https://service:" + ("s" * 24) + "@host.invalid/api"
+
+    values = [
+        private_key_marker, aws_key, github_token, jwt, google_key,
+        slack_token, stripe_key, gitlab_token, npm_token, pypi_token,
+        anthropic_key, bearer_token, url_credential,
+    ]
+    source = tmp_path / "provider-secrets.txt"
+    source.write_text("\n".join(values), encoding="utf-8")
+    findings = SecretAnalyzer().run(discover_project(tmp_path)).findings
+    expected = {
+        "ASL-SECRET-001", "ASL-SECRET-002", "ASL-SECRET-003", "ASL-SECRET-005",
+        "ASL-SECRET-007", "ASL-SECRET-008", "ASL-SECRET-009", "ASL-SECRET-010",
+        "ASL-SECRET-011", "ASL-SECRET-012", "ASL-SECRET-013", "ASL-SECRET-014",
+        "ASL-SECRET-015",
+    }
+    assert expected <= {finding.rule_id for finding in findings}
+    combined_output = " ".join(
+        finding.evidence + finding.fingerprint for finding in findings
+    )
+    assert all(value not in combined_output for value in values)
+
+
+
+def test_capability_graph_includes_yaml_and_toml_permission_declarations(tmp_path):
+    from agentsl.capabilities import build_capability_graph
+    from agentsl.context import discover_project
+
+    (tmp_path / "agent-permissions.yaml").write_text(
+        "permissions:\n  filesystem:\n    read: true\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "agent-config.toml").write_text(
+        "[agent]\ncapabilities = [\"shell\", \"network\"]\n",
+        encoding="utf-8",
+    )
+    graph = build_capability_graph(discover_project(tmp_path))
+    declarations = [node for node in graph["nodes"] if node["type"] == "permission_declaration"]
+    labels = {node["label"] for node in declarations}
+    assert {"filesystem", "read", "shell", "network"} <= labels
+    assert {node["source"] for node in declarations} == {
+        "agent-permissions.yaml", "agent-config.toml"
+    }
+
+
+def test_capability_graph_links_only_explicitly_nested_mcp_tool_definitions(tmp_path):
+    from agentsl.capabilities import build_capability_graph
+    from agentsl.context import discover_project
+
+    (tmp_path / "mcp.json").write_text(json.dumps({
+        "mcpServers": {
+            "local": {
+                "command": "python",
+                "args": ["server.py"],
+                "tools": [{
+                    "name": "lookup",
+                    "description": "Local exported tool",
+                    "inputSchema": {"type": "object"},
+                }],
+            }
+        }
+    }), encoding="utf-8")
+    graph = build_capability_graph(discover_project(tmp_path))
+    assert any(edge["relationship"] == "contains_exported_definition" for edge in graph["edges"])
+    assert "exported inventories remain separate" in graph["semantics"]
+
+
+def test_capability_graph_tool_node_ids_are_stable_when_inventory_reorders(tmp_path):
+    from agentsl.capabilities import build_capability_graph
+    from agentsl.context import discover_project
+
+    source = tmp_path / "mcp-tools.json"
+    first_tools = [
+        {"name": "search", "description": "Search", "inputSchema": {"type": "object"}},
+        {"name": "read", "description": "Read", "inputSchema": {"type": "object"}},
+    ]
+    source.write_text(json.dumps({"tools": first_tools}), encoding="utf-8")
+    first = build_capability_graph(discover_project(tmp_path))
+    first_ids = {node["id"] for node in first["nodes"] if node["type"] == "mcp_tool"}
+
+    source.write_text(json.dumps({"tools": list(reversed(first_tools))}), encoding="utf-8")
+    second = build_capability_graph(discover_project(tmp_path))
+    second_ids = {node["id"] for node in second["nodes"] if node["type"] == "mcp_tool"}
+    assert first_ids == second_ids
+
+
+def test_capability_graph_links_skill_assets_without_absorbing_root_files(tmp_path):
+    from agentsl.capabilities import build_capability_graph
+    from agentsl.context import discover_project
+
+    (tmp_path / "skills" / "weather").mkdir(parents=True)
+    (tmp_path / "skills" / "weather" / "scripts").mkdir()
+    (tmp_path / "skills" / "weather" / "SKILL.md").write_text(
+        "---\nname: weather\ndescription: read weather\n---\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "skills" / "weather" / "scripts" / "lookup.py").write_text(
+        "print('safe')\n", encoding="utf-8"
+    )
+    (tmp_path / "unrelated.py").write_text("print('unrelated')\n", encoding="utf-8")
+    graph = build_capability_graph(discover_project(tmp_path))
+    skill_edges = [edge for edge in graph["edges"] if edge["relationship"] == "contains_asset"]
+    assert len(skill_edges) == 1
+    assert any(node["source"] == "skills/weather/scripts/lookup.py" for node in graph["nodes"])
+    assert not any(node["source"] == "unrelated.py" and node["type"] == "skill_asset" for node in graph["nodes"])
