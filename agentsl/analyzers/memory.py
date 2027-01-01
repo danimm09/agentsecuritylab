@@ -183,10 +183,12 @@ def _yaml_memory_reviews(text: str):
             if current_indent < indent:
                 break
             key_match = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_-]*)\s*:", following)
-            if current_indent == indent and key_match:
-                if key_match.group(1).lower().replace("-", "_") in CONTROL_MARKERS:
+            if current_indent == indent:
+                if key_match and key_match.group(1).lower().replace("-", "_") in CONTROL_MARKERS:
                     sibling_control = True
-                continue
+                    continue
+                # A non-control sibling starts another configuration section.
+                break
             if current_indent > indent:
                 child_lines.append(following)
                 if re.match(r"(?i)^\s*enabled\s*:\s*(?:false|no|off)\b", following):
