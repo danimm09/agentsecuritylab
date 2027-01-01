@@ -10,6 +10,30 @@ from agentsl.context import ProjectContext
 CONTAINER_NAMES = {"dockerfile", "containerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"}
 SENSITIVE_HOST_PATHS = ("/var/run/docker.sock", "/etc", "/var/lib/kubelet", "/proc", "/sys")
 
+def _docker_from_reference(line: str) -> str | None:
+    parts = re.split(r"\s+", line.strip())
+    if not parts or parts[0].lower() != "from":
+        return None
+    index = 1
+    while index < len(parts) and parts[index].startswith("--"):
+        index += 1
+    return parts[index] if index < len(parts) else None
+
+
+def _docker_image_is_unpinned(reference: str) -> bool:
+    image = reference.strip().strip("\"'").lower()
+    if not image or image == "scratch":
+        return False
+    if "@sha256:" in image:
+        return False
+    # A registry port belongs to a path component, not to the image tag.
+    last_component = image.rsplit("/", 1)[-1]
+    if ":" not in last_component:
+        return True
+    tag = last_component.rsplit(":", 1)[-1]
+    return not tag or tag == "latest"
+
+
 
 class ConfigurationAnalyzer:
     name = "configuration-security"
@@ -72,24 +96,34 @@ class ConfigurationAnalyzer:
         for line_no, line in enumerate(lines, 1):
             stripped = line.strip()
             lowered = stripped.lower()
-            if lowered.startswith("from ") and (":latest" in lowered or ("@sha256:" not in lowered and ":" not in lowered)):
-                output.findings.append(make_finding(
-                    rule_id="ASL-CONFIG-001", title="Container base image is not pinned",
-                    description="The Docker base image uses latest or omits an explicit tag/digest.", severity="medium", confidence="high",
-                    category=self.category, context=context, path=path, line=line_no, evidence="Unpinned FROM image reference",
-                    impact="Builds may change unexpectedly as upstream images are updated.", remediation="Pin a reviewed version and preferably an immutable digest."))
+            if lowered.startswith("from "):
+                image_reference = _docker_from_reference(stripped)
+                if image_reference and _docker_image_is_unpinned(image_reference):
+                    output.findings.append(make_finding(
+                        rule_id="ASL-CONFIG-001", title="Container base image is not pinned",
+                        description="The Docker base image uses latest or omits an explicit tag/digest.",
+                        severity="medium", confidence="high", category=self.category, context=context,
+                        path=path, line=line_no, evidence="Unpinned FROM image reference",
+                        impact="Builds may change unexpectedly as upstream images are updated.",
+                        remediation="Pin a reviewed version and preferably an immutable digest.",
+                    ))
             if lowered in {"user root", "user 0", "user 0:0"}:
                 output.findings.append(make_finding(
                     rule_id="ASL-CONFIG-002", title="Container explicitly runs as root",
                     description="The Dockerfile selects the root user.", severity="medium", confidence="high",
                     category=self.category, context=context, path=path, line=line_no, evidence="USER root",
-                    impact="A compromised process may have elevated privileges inside the container.", remediation="Create and use a dedicated non-root user."))
+                    impact="A compromised process may have elevated privileges inside the container.",
+                    remediation="Create and use a dedicated non-root user.",
+                ))
             if lowered.startswith("add ") and not lowered.startswith("add --chown="):
                 output.findings.append(make_finding(
                     rule_id="ASL-CONFIG-003", title="Docker ADD instruction requires review",
-                    description="ADD has additional extraction and remote-source semantics compared with COPY.", severity="low", confidence="low",
-                    category=self.category, context=context, path=path, line=line_no, evidence="ADD instruction present",
-                    impact="Unexpected file extraction or remote retrieval can broaden build-time behavior.", remediation="Prefer COPY for local files; pin and verify remote artifacts."))
+                    description="ADD has additional extraction and remote-source semantics compared with COPY.",
+                    severity="low", confidence="low", category=self.category, context=context, path=path,
+                    line=line_no, evidence="ADD instruction present",
+                    impact="Unexpected file extraction or remote retrieval can broaden build-time behavior.",
+                    remediation="Prefer COPY for local files; pin and verify remote artifacts.",
+                ))
 
     def _compose_structured(self, context, path, documents, output):
         for document in documents:
