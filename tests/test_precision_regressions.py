@@ -493,3 +493,44 @@ def test_mcp_schema_validation_stops_at_configured_depth_budget(tmp_path):
     findings = MCPAnalyzer().run(discover_project(tmp_path)).findings
     schema_finding = next(item for item in findings if item.rule_id == "ASL-MCP-011")
     assert "depth limit" in schema_finding.description
+
+
+
+def test_generic_config_yaml_without_permission_declarations_is_not_incomplete(tmp_path, monkeypatch):
+    import builtins
+
+    (tmp_path / "config.yaml").write_text(
+        "api:\n  timeout: 15\nsecrets:\n  token: example_value\n",
+        encoding="utf-8",
+    )
+    original_import = builtins.__import__
+
+    def import_without_yaml(name, *args, **kwargs):
+        if name == "yaml" or name.startswith("yaml."):
+            raise ImportError("PyYAML intentionally unavailable")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_yaml)
+    output = PermissionAnalyzer().run(discover_project(tmp_path))
+    assert output.errors == []
+    assert output.applicable is False
+
+
+def test_yaml_with_permission_key_reports_incomplete_without_yaml_parser(tmp_path, monkeypatch):
+    import builtins
+
+    (tmp_path / "custom-settings.yaml").write_text(
+        "permissions:\n  - filesystem\n",
+        encoding="utf-8",
+    )
+    original_import = builtins.__import__
+
+    def import_without_yaml(name, *args, **kwargs):
+        if name == "yaml" or name.startswith("yaml."):
+            raise ImportError("PyYAML intentionally unavailable")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_yaml)
+    output = PermissionAnalyzer().run(discover_project(tmp_path))
+    assert output.errors
+    assert output.applicable is True
