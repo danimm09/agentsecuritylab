@@ -1,4 +1,9 @@
-"""Detect selected high-impact execution and deserialization APIs."""
+"""Detect selected high-impact execution and deserialization APIs.
+
+The Python checks resolve only statically visible imports. They deliberately prefer
+missing a questionable call over treating every object method named eval or exec
+as Python's built-in evaluator.
+"""
 
 from __future__ import annotations
 
@@ -9,10 +14,14 @@ from agentsl.analyzers.base import AnalyzerOutput, make_finding
 from agentsl.context import ProjectContext
 
 PY_CALLS = {
-    "eval": ("ASL-EXEC-001", "Dynamic eval call", "high"),
-    "exec": ("ASL-EXEC-002", "Dynamic exec call", "high"),
-    "system": ("ASL-EXEC-003", "OS command execution", "high"),
-    "popen": ("ASL-EXEC-004", "OS process launch", "high"),
+    "builtins.eval": ("ASL-EXEC-001", "Dynamic eval call", "high"),
+    "builtins.exec": ("ASL-EXEC-002", "Dynamic exec call", "high"),
+    "os.system": ("ASL-EXEC-003", "OS command execution", "high"),
+    "os.popen": ("ASL-EXEC-004", "OS process launch", "high"),
+}
+SUBPROCESS_CALLS = {
+    "subprocess.run", "subprocess.Popen", "subprocess.call",
+    "subprocess.check_call", "subprocess.check_output",
 }
 JS_PATTERNS = [
     ("ASL-EXEC-005", "JavaScript eval call", re.compile(r"\beval\s*\("), "high"),
@@ -33,77 +42,161 @@ class ToolExecutionAnalyzer:
             suffix = path.suffix.lower()
             if suffix not in {".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}:
                 continue
-            text = context.read_text(path)
-            if text is None:
+            source = context.read_text(path)
+            if source is None:
                 continue
             output.files_examined += 1
             output.applicable = True
             if suffix == ".py":
-                output.findings.extend(self._python_findings(context, path, text))
+                try:
+                    output.findings.extend(self._python_findings(context, path, source))
+                except SyntaxError as exc:
+                    line = f" at line {exc.lineno}" if exc.lineno else ""
+                    output.errors.append(
+                        f"{context.relative(path)}: Python syntax could not be parsed{line}; "
+                        "tool-execution coverage for this file is incomplete."
+                    )
             else:
-                output.findings.extend(self._javascript_findings(context, path, text))
-        output.message = "Selected high-impact APIs are flagged; full data-flow and taint analysis is not implemented."
+                output.findings.extend(self._javascript_findings(context, path, source))
+        output.message = (
+            "Python calls are resolved from statically visible imports and builtins; "
+            "JavaScript/TypeScript checks remain lexical. Full data-flow and taint analysis is not implemented."
+        )
         return output
 
-    def _python_findings(self, context, path, text):
+    def _python_findings(self, context, path, source):
         results = []
-        try:
-            tree = ast.parse(text)
-        except SyntaxError:
-            return results
+        tree = ast.parse(source, filename=context.relative(path))
+        module_aliases, imported_names = _import_aliases(tree)
+        shadowed = _bound_names(tree)
+
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
-            name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr if isinstance(node.func, ast.Attribute) else ""
-            full_name = _attribute_name(node.func)
-            if name in PY_CALLS:
-                rule, title, severity = PY_CALLS[name]
-                if name in {"system", "popen"} and not full_name.startswith("os."):
-                    continue
+
+            resolved = _resolve_call_name(node.func, module_aliases, imported_names)
+            builtin_name = None
+            if isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec"}:
+                if node.func.id not in shadowed:
+                    builtin_name = f"builtins.{node.func.id}"
+            elif resolved in {"builtins.eval", "builtins.exec"}:
+                builtin_name = resolved
+
+            rule_key = builtin_name or resolved
+            if rule_key in PY_CALLS:
+                rule, title, severity = PY_CALLS[rule_key]
                 results.append(make_finding(
-                    rule_id=rule, title=title, description=f"Python code calls {full_name or name}().",
-                    severity=severity, confidence="medium", category=self.category, context=context,
-                    path=path, line=getattr(node, "lineno", None), evidence=f"call={full_name or name}()",
-                    impact="If arguments include untrusted data, this API may execute code or commands or deserialize unsafe objects.",
-                    remediation="Avoid dynamic evaluation and unsafe deserialization. Use fixed command argument arrays, input validation, and safe serialization formats."))
-            elif full_name in {"subprocess.run", "subprocess.Popen", "subprocess.call", "subprocess.check_call", "subprocess.check_output"} and any(
-                keyword.arg == "shell" and isinstance(keyword.value, ast.Constant) and keyword.value.value is True
-                for keyword in node.keywords
-            ):
+                    rule_id=rule, title=title,
+                    description=f"Python code calls {rule_key}().",
+                    severity=severity, confidence="high" if rule_key.startswith("builtins.") else "medium",
+                    category=self.category, context=context, path=path,
+                    line=getattr(node, "lineno", None), evidence=f"call={rule_key}()",
+                    impact="This API can execute code or commands. Risk depends on whether untrusted input can reach its arguments.",
+                    remediation="Avoid dynamic evaluation and command execution where possible. Use fixed command argument arrays, validate inputs, and constrain execution privileges.",
+                ))
+            elif resolved in SUBPROCESS_CALLS and _shell_true(node):
                 results.append(make_finding(
                     rule_id="ASL-EXEC-009", title="Subprocess invocation enables shell interpretation",
-                    description=f"Python code calls {full_name}(..., shell=True).", severity="high", confidence="high",
-                    category=self.category, context=context, path=path, line=getattr(node, "lineno", None), evidence=f"call={full_name}(shell=True)",
+                    description=f"Python code calls {resolved}(..., shell=True).",
+                    severity="high", confidence="high", category=self.category, context=context,
+                    path=path, line=getattr(node, "lineno", None), evidence=f"call={resolved}(shell=True)",
                     impact="Shell parsing can turn untrusted arguments into command execution and may enable command injection.",
-                    remediation="Avoid shell=True. Pass a fixed executable and argument list, validate inputs, and constrain execution privileges."))
-            elif full_name in {"pickle.load", "pickle.loads", "yaml.load"}:
+                    remediation="Avoid shell=True. Pass a fixed executable and argument list, validate inputs, and constrain execution privileges.",
+                ))
+            elif resolved in {"pickle.load", "pickle.loads", "yaml.load", "yaml.load_all"}:
+                if resolved.startswith("yaml.") and _uses_safe_yaml_loader(node):
+                    continue
                 results.append(make_finding(
                     rule_id="ASL-EXEC-008", title="Unsafe deserialization API",
-                    description=f"Python code calls {full_name}().", severity="high", confidence="medium",
-                    category=self.category, context=context, path=path, line=getattr(node, "lineno", None), evidence=f"call={full_name}()",
+                    description=f"Python code calls {resolved}().",
+                    severity="high", confidence="medium", category=self.category, context=context,
+                    path=path, line=getattr(node, "lineno", None), evidence=f"call={resolved}()",
                     impact="Deserializing untrusted data can execute attacker-controlled behavior in some formats and configurations.",
-                    remediation="Use safe data formats and safe loader APIs; never deserialize untrusted pickle data."))
+                    remediation="Use safe data formats and safe loader APIs; never deserialize untrusted pickle data.",
+                ))
         return results
 
-    def _javascript_findings(self, context, path, text):
+    def _javascript_findings(self, context, path, source):
         results = []
-        for line_no, line in enumerate(text.splitlines(), 1):
+        for line_no, line in enumerate(source.splitlines(), 1):
             for rule, title, pattern, severity in JS_PATTERNS:
                 if pattern.search(line):
                     results.append(make_finding(
-                        rule_id=rule, title=title, description="A JavaScript/TypeScript source line uses a high-impact execution or deserialization API.",
+                        rule_id=rule, title=title,
+                        description="A JavaScript/TypeScript source line uses a high-impact execution or deserialization API.",
                         severity=severity, confidence="low", category=self.category, context=context,
                         path=path, line=line_no, evidence=f"API pattern={title}",
                         impact="The API may be dangerous when supplied with untrusted input or insufficiently constrained data.",
-                        remediation="Avoid evaluating untrusted strings, validate inputs, and prefer safer APIs."))
+                        remediation="Avoid evaluating untrusted strings, validate inputs, and prefer safer APIs.",
+                    ))
         return results
 
 
-def _attribute_name(node) -> str:
+def _import_aliases(tree):
+    module_aliases = {}
+    imported_names = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                module_aliases[alias.asname or alias.name.split(".", 1)[0]] = alias.name
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                imported_names[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+    return module_aliases, imported_names
+
+
+def _bound_names(tree):
+    """Return names bound anywhere in the module; conservatively avoid builtin-name FPs."""
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            names.add(node.id)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.arg):
+            names.add(node.arg)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                names.add(alias.asname or alias.name.split(".", 1)[0])
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            names.add(node.name)
+    return names
+
+
+def _resolve_call_name(func, module_aliases, imported_names):
+    if isinstance(func, ast.Name):
+        return imported_names.get(func.id, "")
+    if not isinstance(func, ast.Attribute):
+        return ""
     parts = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    if isinstance(node, ast.Name):
-        parts.append(node.id)
-    return ".".join(reversed(parts))
+    current = func
+    while isinstance(current, ast.Attribute):
+        parts.append(current.attr)
+        current = current.value
+    if not isinstance(current, ast.Name):
+        return ""
+    normalized_root = module_aliases.get(current.id)
+    if normalized_root:
+        return ".".join([normalized_root, *reversed(parts)])
+    return ""
+
+
+def _shell_true(node):
+    return any(
+        keyword.arg == "shell"
+        and isinstance(keyword.value, ast.Constant)
+        and keyword.value.value is True
+        for keyword in node.keywords
+    )
+
+
+def _uses_safe_yaml_loader(node):
+    for keyword in node.keywords:
+        if keyword.arg != "Loader":
+            continue
+        value = keyword.value
+        if isinstance(value, ast.Name) and value.id in {"SafeLoader", "CSafeLoader"}:
+            return True
+        if isinstance(value, ast.Attribute) and value.attr in {"SafeLoader", "CSafeLoader"}:
+            return True
+    return False
