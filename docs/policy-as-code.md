@@ -50,6 +50,10 @@ agentsl gate ./security-report/agentsl-report.json \
   --output ./security-report/policy-gate.json
 \`\`\`
 
+## Repository self-scan policy
+
+The repository's own `.agentsl-policy.toml` currently requires 65% weighted category coverage. The latest self-scan assessed six of the nine weighted categories (67%); MCP configuration, Agent Skills and persistent memory were not applicable because the repository contains no corresponding target assets. This threshold is intentionally different from the generic strict example's 80%: the report must still be complete, and visible high/critical findings and all suppressions remain blocking. A category marked not assessed is not treated as safe.
+
 ## CI integration
 
 A minimal GitHub Actions sequence is:
