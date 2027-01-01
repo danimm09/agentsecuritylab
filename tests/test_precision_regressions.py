@@ -352,3 +352,22 @@ def test_module_import_alias_is_visible_inside_function(tmp_path):
     )
     findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
     assert any(item.rule_id == "ASL-EXEC-009" and item.line == 4 for item in findings)
+
+
+
+def test_comprehension_target_named_eval_shadows_builtin_in_element(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "calls = [eval(item) for eval in callbacks]\n",
+        encoding="utf-8",
+    )
+    findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
+    assert not any(item.rule_id == "ASL-EXEC-001" for item in findings)
+
+
+def test_comprehension_first_iterator_uses_outer_builtin_scope(tmp_path):
+    (tmp_path / "agent.py").write_text(
+        "values = [item for item in eval(source)]\n",
+        encoding="utf-8",
+    )
+    findings = ToolExecutionAnalyzer().run(discover_project(tmp_path)).findings
+    assert any(item.rule_id == "ASL-EXEC-001" for item in findings)
