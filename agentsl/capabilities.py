@@ -253,7 +253,7 @@ def _stable_hash(value: str) -> str:
 
 def _skill_support_assets(context: ProjectContext, root: Path):
     for asset in context.files:
-        if asset == root / "SKILL.md" or root not in asset.parents:
+        if (asset.parent == root and asset.name.lower() == "skill.md") or root not in asset.parents:
             continue
         if root == context.root:
             relative_parts = asset.relative_to(root).parts
