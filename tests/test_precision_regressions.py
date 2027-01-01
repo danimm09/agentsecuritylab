@@ -391,3 +391,40 @@ def test_explicit_placeholder_values_remain_suppressed(tmp_path):
     )
     findings = run_scan(tmp_path).findings
     assert not any(item.category == "secrets_exposure" for item in findings)
+
+
+
+def test_nested_permission_capability_object_is_inspected(tmp_path):
+    (tmp_path / "agent.json").write_text(
+        json.dumps({"permissions": {"filesystem": {"read": True}, "network": {"outbound": True}}}),
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    rules = {item.rule_id for item in result.findings}
+    assert {"ASL-AGENT-002", "ASL-AGENT-004"} <= rules
+
+
+def test_kubernetes_cronjob_nested_pod_security_is_inspected(tmp_path):
+    (tmp_path / "cronjob.yaml").write_text(
+        "apiVersion: batch/v1\n"
+        "kind: CronJob\n"
+        "metadata:\n"
+        "  name: agent\n"
+        "spec:\n"
+        "  schedule: '*/5 * * * *'\n"
+        "  jobTemplate:\n"
+        "    spec:\n"
+        "      template:\n"
+        "        spec:\n"
+        "          containers:\n"
+        "            - name: agent\n"
+        "              image: agent:1.0\n"
+        "              securityContext:\n"
+        "                privileged: true\n"
+        "                allowPrivilegeEscalation: true\n"
+        "          restartPolicy: OnFailure\n",
+        encoding="utf-8",
+    )
+    result = run_scan(tmp_path)
+    rules = {item.rule_id for item in result.findings}
+    assert {"ASL-CONFIG-009", "ASL-CONFIG-010"} <= rules
