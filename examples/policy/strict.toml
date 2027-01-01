@@ -1,0 +1,6 @@
+[policy]
+fail_on = "high"
+minimum_coverage = 80
+require_complete = true
+deny_rules = ["ASL-MCP-014"]
+max_findings = 50
