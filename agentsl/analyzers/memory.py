@@ -96,14 +96,16 @@ def _memory_reviews(data: Any):
         persistent = _is_persistent(value)
         if not persistent:
             continue
+        parent_controls = (
+            isinstance(parent, dict)
+            and any(str(parent_key).lower().replace("-", "_") in CONTROL_MARKERS for parent_key in parent)
+        )
         if isinstance(value, dict):
-            has_controls = _contains_control(value)
-        elif isinstance(parent, dict):
-            # For scalar declarations such as memory: true, only direct siblings
-            # can be considered controls. Nested unrelated sections do not count.
-            has_controls = any(str(parent_key).lower() in CONTROL_MARKERS for parent_key in parent)
+            has_controls = _contains_control(value) or parent_controls
         else:
-            has_controls = False
+            # Scalar declarations and object-valued stores can use direct controls
+            # from their immediate configuration. Nested unrelated sections do not count.
+            has_controls = parent_controls
         reviews.append((None, persistent, has_controls))
     return reviews
 
