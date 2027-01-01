@@ -77,7 +77,7 @@ class PermissionAnalyzer:
             output.files_examined += 1
             output.applicable = True
             for key, value, trail in permission_fields:
-                values = _flatten_values(value)
+                values = flatten_permission_values(value)
                 broad = [item for item in values if item.lower() in BROAD_TERMS or item in {"*/*", "**"}]
                 if broad:
                     output.findings.append(make_finding(
@@ -148,7 +148,7 @@ def _walk(value: Any, path: str = "root"):
             yield from _walk(child, f"{path}[{index}]")
 
 
-def _flatten_values(value: Any) -> list[str]:
+def flatten_permission_values(value: Any) -> list[str]:
     """Collect scalar values and nested capability keys from structured declarations."""
     results = []
 
