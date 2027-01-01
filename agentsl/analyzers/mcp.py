@@ -6,9 +6,9 @@ import hashlib
 import json
 import re
 import shlex
-from urllib.parse import urlsplit
 from collections import Counter
 from typing import Any
+from urllib.parse import urlsplit
 
 from agentsl.analyzers.base import AnalyzerOutput, make_finding
 from agentsl.context import ProjectContext
@@ -249,18 +249,125 @@ def tool_inventory(context) -> list[dict]:
 
 
 def _schema_shape_problem(schema: dict) -> str | None:
-    """Check required MCP input-schema structure without resolving references or executing validators."""
-    if schema.get("type") != "object":
+    """Validate nested JSON Schema 2020-12 keyword structures without dereferencing $ref targets."""
+    if not isinstance(schema, dict) or schema.get("type") != "object":
         return "root type must be object"
-    if "properties" in schema and not isinstance(schema["properties"], dict):
-        return "properties must be an object"
-    if "required" in schema:
-        required = schema["required"]
-        if not isinstance(required, list) or any(not isinstance(item, str) or not item for item in required):
-            return "required must be an array of non-empty strings"
-    if "additionalProperties" in schema and not isinstance(schema["additionalProperties"], (bool, dict)):
-        return "additionalProperties must be a boolean or schema object"
-    return None
+
+    string_keywords = {
+        "$schema", "$id", "$ref", "$anchor", "$dynamicRef", "$dynamicAnchor",
+        "title", "description", "format", "pattern", "contentEncoding", "contentMediaType",
+    }
+    integer_keywords = {
+        "minLength", "maxLength", "minItems", "maxItems", "minProperties",
+        "maxProperties", "minContains", "maxContains",
+    }
+    number_keywords = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"}
+    boolean_keywords = {"uniqueItems", "deprecated", "readOnly", "writeOnly"}
+    schema_map_keywords = {"$defs", "definitions", "properties", "patternProperties", "dependentSchemas"}
+    schema_keywords = {
+        "additionalProperties", "unevaluatedProperties", "propertyNames", "items",
+        "contains", "not", "if", "then", "else", "unevaluatedItems", "contentSchema",
+    }
+    schema_array_keywords = {"allOf", "anyOf", "oneOf", "prefixItems"}
+    known_types = {"object", "array", "string", "number", "integer", "boolean", "null"}
+
+    def validate(node, location):
+        if isinstance(node, bool):
+            return None
+        if not isinstance(node, dict):
+            return f"{location} must be an object or boolean schema"
+
+        for key in string_keywords:
+            if key in node and not isinstance(node[key], str):
+                return f"{location}.{key} must be a string"
+        for key in integer_keywords:
+            if key in node and (
+                not isinstance(node[key], int) or isinstance(node[key], bool) or node[key] < 0
+            ):
+                return f"{location}.{key} must be a non-negative integer"
+        for key in number_keywords:
+            if key in node:
+                value = node[key]
+                if not isinstance(value, (int, float)) or isinstance(value, bool):
+                    return f"{location}.{key} must be a number"
+                if key == "multipleOf" and value <= 0:
+                    return f"{location}.multipleOf must be greater than zero"
+        for key in boolean_keywords:
+            if key in node and not isinstance(node[key], bool):
+                return f"{location}.{key} must be a boolean"
+
+        if "type" in node:
+            value = node["type"]
+            types = value if isinstance(value, list) else [value]
+            if not types or any(not isinstance(item, str) or item not in known_types for item in types):
+                return f"{location}.type contains an invalid JSON Schema type"
+            if len(set(types)) != len(types):
+                return f"{location}.type contains duplicate types"
+
+        if "required" in node:
+            required = node["required"]
+            if not isinstance(required, list) or any(not isinstance(item, str) or not item for item in required):
+                return f"{location}.required must be an array of non-empty strings"
+            if len(set(required)) != len(required):
+                return f"{location}.required must not contain duplicates"
+
+        if "enum" in node and (not isinstance(node["enum"], list) or not node["enum"]):
+            return f"{location}.enum must be a non-empty array"
+        if "examples" in node and not isinstance(node["examples"], list):
+            return f"{location}.examples must be an array"
+
+        for key in schema_map_keywords:
+            if key not in node:
+                continue
+            mapping = node[key]
+            if not isinstance(mapping, dict):
+                return f"{location}.{key} must be an object"
+            for child_key, child_schema in mapping.items():
+                problem = validate(child_schema, f"{location}.{key}.{child_key}")
+                if problem:
+                    return problem
+
+        for key in schema_keywords:
+            if key in node:
+                problem = validate(node[key], f"{location}.{key}")
+                if problem:
+                    return problem
+
+        for key in schema_array_keywords:
+            if key not in node:
+                continue
+            branches = node[key]
+            if not isinstance(branches, list) or not branches:
+                return f"{location}.{key} must be a non-empty array of schemas"
+            for index, child_schema in enumerate(branches):
+                problem = validate(child_schema, f"{location}.{key}[{index}]")
+                if problem:
+                    return problem
+
+        if "dependentRequired" in node:
+            dependencies = node["dependentRequired"]
+            if not isinstance(dependencies, dict):
+                return f"{location}.dependentRequired must be an object"
+            for name, required in dependencies.items():
+                if not isinstance(required, list) or any(not isinstance(item, str) or not item for item in required):
+                    return f"{location}.dependentRequired.{name} must be an array of non-empty strings"
+                if len(set(required)) != len(required):
+                    return f"{location}.dependentRequired.{name} must not contain duplicates"
+
+        if "pattern" in node:
+            try:
+                re.compile(node["pattern"])
+            except re.error:
+                return f"{location}.pattern is not a valid regular expression"
+        if "patternProperties" in node and isinstance(node["patternProperties"], dict):
+            for pattern in node["patternProperties"]:
+                try:
+                    re.compile(pattern)
+                except (TypeError, re.error):
+                    return f"{location}.patternProperties contains an invalid regular expression"
+        return None
+
+    return validate(schema, "$")
 
 def _schema_is_permissive(schema: dict) -> bool:
     """Flag explicit open schemas and object schemas without a closed-property policy."""
