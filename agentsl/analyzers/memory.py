@@ -189,7 +189,7 @@ def _yaml_memory_reviews(text: str):
                 continue
             if current_indent > indent:
                 child_lines.append(following)
-                if re.match(r"(?i)^\\s*enabled\\s*:\\s*(?:false|no|off)\\b", following):
+                if re.match(r"(?i)^\s*enabled\s*:\s*(?:false|no|off)\b", following):
                     disabled_in_object = True
 
         if disabled_in_object:
