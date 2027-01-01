@@ -69,6 +69,7 @@ class ToolExecutionAnalyzer:
         tree = ast.parse(source, filename=context.relative(path))
         module_aliases, imported_names = _import_aliases(tree)
         shadowed = _bound_names(tree)
+        safe_loader_names = _safe_yaml_loader_names(tree, module_aliases, imported_names)
 
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
@@ -104,7 +105,9 @@ class ToolExecutionAnalyzer:
                     remediation="Avoid shell=True. Pass a fixed executable and argument list, validate inputs, and constrain execution privileges.",
                 ))
             elif resolved in {"pickle.load", "pickle.loads", "yaml.load", "yaml.load_all"}:
-                if resolved.startswith("yaml.") and _uses_safe_yaml_loader(node):
+                if resolved.startswith("yaml.") and _uses_safe_yaml_loader(
+                    node, safe_loader_names, module_aliases, imported_names
+                ):
                     continue
                 results.append(make_finding(
                     rule_id="ASL-EXEC-008", title="Unsafe deserialization API",
@@ -192,13 +195,54 @@ def _shell_true(node):
     )
 
 
-def _uses_safe_yaml_loader(node):
+def _expression_name(node, module_aliases, imported_names):
+    if isinstance(node, ast.Name):
+        return imported_names.get(node.id, module_aliases.get(node.id, node.id))
+    if not isinstance(node, ast.Attribute):
+        return ""
+    parts = []
+    current = node
+    while isinstance(current, ast.Attribute):
+        parts.append(current.attr)
+        current = current.value
+    if not isinstance(current, ast.Name):
+        return ""
+    root = imported_names.get(current.id, module_aliases.get(current.id, current.id))
+    return ".".join([root, *reversed(parts)])
+
+
+def _safe_yaml_loader_names(tree, module_aliases, imported_names):
+    """Recognize local loader subclasses rooted in PyYAML's SafeLoader."""
+    safe_names = set()
+    classes = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.ClassDef)
+    ]
+    pending = {
+        node.name: [
+            _expression_name(base, module_aliases, imported_names)
+            for base in node.bases
+        ]
+        for node in classes
+    }
+    safe_bases = {"yaml.SafeLoader", "yaml.CSafeLoader"}
+    changed = True
+    while changed:
+        changed = False
+        for class_name, bases in pending.items():
+            if class_name not in safe_names and any(
+                base in safe_bases or base in safe_names for base in bases
+            ):
+                safe_names.add(class_name)
+                changed = True
+    return safe_names
+
+
+def _uses_safe_yaml_loader(node, safe_loader_names, module_aliases, imported_names):
     for keyword in node.keywords:
         if keyword.arg != "Loader":
             continue
-        value = keyword.value
-        if isinstance(value, ast.Name) and value.id in {"SafeLoader", "CSafeLoader"}:
-            return True
-        if isinstance(value, ast.Attribute) and value.attr in {"SafeLoader", "CSafeLoader"}:
+        loader_name = _expression_name(keyword.value, module_aliases, imported_names)
+        if loader_name in {"yaml.SafeLoader", "yaml.CSafeLoader"} or loader_name in safe_loader_names:
             return True
     return False
