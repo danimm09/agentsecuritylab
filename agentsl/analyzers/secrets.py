@@ -64,7 +64,10 @@ class SecretAnalyzer:
                             impact="Exposed credentials may enable unauthorized access to services or infrastructure.",
                             remediation="Remove the value from source control, rotate it, and load secrets from a protected environment or secret manager.",
                             identity=f"{safe_line}|occurrence={occurrences[occurrence_key]}"))
-        output.message = "Recognized common secret patterns; custom formats may not be detected. Matched values are suppressed."
+        output.message = (
+            "Recognized common secret patterns in discovered text assets, including PEM/SSH private-key files. "
+            "Binary keystores and custom formats are not decrypted or inspected; matched values are suppressed."
+        )
         return output
 
 
