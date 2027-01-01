@@ -996,3 +996,87 @@ def test_secret_analyzer_covers_common_provider_formats_without_exposing_values(
         finding.evidence + finding.fingerprint for finding in findings
     )
     assert all(value not in combined_output for value in values)
+
+
+
+def test_capability_graph_includes_yaml_and_toml_permission_declarations(tmp_path):
+    from agentsl.capabilities import build_capability_graph
+    from agentsl.context import discover_project
+
+    (tmp_path / "agent-permissions.yaml").write_text(
+        "permissions:\n  filesystem:\n    read: true\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "agent-config.toml").write_text(
+        "[agent]\ncapabilities = [\"shell\", \"network\"]\n",
+        encoding="utf-8",
+    )
+    graph = build_capability_graph(discover_project(tmp_path))
+    declarations = [node for node in graph["nodes"] if node["type"] == "permission_declaration"]
+    labels = {node["label"] for node in declarations}
+    assert {"filesystem", "read", "shell", "network"} <= labels
+    assert {node["source"] for node in declarations} == {
+        "agent-permissions.yaml", "agent-config.toml"
+    }
+
+
+def test_capability_graph_links_only_explicitly_nested_mcp_tool_definitions(tmp_path):
+    from agentsl.capabilities import build_capability_graph
+    from agentsl.context import discover_project
+
+    (tmp_path / "mcp.json").write_text(json.dumps({
+        "mcpServers": {
+            "local": {
+                "command": "python",
+                "args": ["server.py"],
+                "tools": [{
+                    "name": "lookup",
+                    "description": "Local exported tool",
+                    "inputSchema": {"type": "object"},
+                }],
+            }
+        }
+    }), encoding="utf-8")
+    graph = build_capability_graph(discover_project(tmp_path))
+    assert any(edge["relationship"] == "contains_exported_definition" for edge in graph["edges"])
+    assert "not linked unless" not in graph["semantics"]
+
+
+def test_capability_graph_tool_node_ids_are_stable_when_inventory_reorders(tmp_path):
+    from agentsl.capabilities import build_capability_graph
+    from agentsl.context import discover_project
+
+    source = tmp_path / "mcp-tools.json"
+    first_tools = [
+        {"name": "search", "description": "Search", "inputSchema": {"type": "object"}},
+        {"name": "read", "description": "Read", "inputSchema": {"type": "object"}},
+    ]
+    source.write_text(json.dumps({"tools": first_tools}), encoding="utf-8")
+    first = build_capability_graph(discover_project(tmp_path))
+    first_ids = {node["id"] for node in first["nodes"] if node["type"] == "mcp_tool"}
+
+    source.write_text(json.dumps({"tools": list(reversed(first_tools))}), encoding="utf-8")
+    second = build_capability_graph(discover_project(tmp_path))
+    second_ids = {node["id"] for node in second["nodes"] if node["type"] == "mcp_tool"}
+    assert first_ids == second_ids
+
+
+def test_capability_graph_links_skill_assets_without_absorbing_root_files(tmp_path):
+    from agentsl.capabilities import build_capability_graph
+    from agentsl.context import discover_project
+
+    (tmp_path / "skills" / "weather").mkdir(parents=True)
+    (tmp_path / "skills" / "weather" / "scripts").mkdir()
+    (tmp_path / "skills" / "weather" / "SKILL.md").write_text(
+        "---\nname: weather\ndescription: read weather\n---\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "skills" / "weather" / "scripts" / "lookup.py").write_text(
+        "print('safe')\n", encoding="utf-8"
+    )
+    (tmp_path / "unrelated.py").write_text("print('unrelated')\n", encoding="utf-8")
+    graph = build_capability_graph(discover_project(tmp_path))
+    skill_edges = [edge for edge in graph["edges"] if edge["relationship"] == "contains_asset"]
+    assert len(skill_edges) == 1
+    assert any(node["source"] == "skills/weather/scripts/lookup.py" for node in graph["nodes"])
+    assert not any(node["source"] == "unrelated.py" and node["type"] == "skill_asset" for node in graph["nodes"])
