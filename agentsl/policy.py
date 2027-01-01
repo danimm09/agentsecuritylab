@@ -31,6 +31,7 @@ class PolicyConfig:
     require_complete: bool = True
     deny_rules: tuple[str, ...] = ()
     max_findings: int | None = None
+    max_suppressed_findings: int | None = None
 
     def to_dict(self) -> dict:
         value = asdict(self)
@@ -55,7 +56,10 @@ def load_policy(path: Path | None = None) -> PolicyConfig:
     if not isinstance(table, dict):
         raise ValueError("[policy] must be a TOML table")
 
-    allowed_keys = {"fail_on", "minimum_coverage", "require_complete", "deny_rules", "max_findings"}
+    allowed_keys = {
+        "fail_on", "minimum_coverage", "require_complete", "deny_rules",
+        "max_findings", "max_suppressed_findings",
+    }
     unknown_keys = sorted(set(table) - allowed_keys)
     if unknown_keys:
         raise ValueError(f"Unknown policy setting(s): {', '.join(unknown_keys)}")
@@ -95,12 +99,21 @@ def load_policy(path: Path | None = None) -> PolicyConfig:
     ):
         raise ValueError("policy.max_findings must be a non-negative integer")
 
+    max_suppressed_findings = table.get("max_suppressed_findings")
+    if max_suppressed_findings is not None and (
+        not isinstance(max_suppressed_findings, int)
+        or isinstance(max_suppressed_findings, bool)
+        or max_suppressed_findings < 0
+    ):
+        raise ValueError("policy.max_suppressed_findings must be a non-negative integer")
+
     return PolicyConfig(
         fail_on=fail_on,
         minimum_coverage=float(minimum_coverage),
         require_complete=require_complete,
         deny_rules=tuple(deny_rules),
         max_findings=max_findings,
+        max_suppressed_findings=max_suppressed_findings,
     )
 
 
@@ -196,6 +209,25 @@ def evaluate_policy(result: ScanResult, policy: PolicyConfig) -> dict:
         violations.append({
             "code": "maximum_findings",
             "message": f"Report contains {len(findings)} visible finding(s), above the maximum of {policy.max_findings}.",
+        })
+
+    suppressed_count = len(result.suppressed_findings)
+    suppressed_passed = (
+        policy.max_suppressed_findings is None
+        or suppressed_count <= policy.max_suppressed_findings
+    )
+    checks["maximum_suppressed_findings"] = {
+        "passed": suppressed_passed,
+        "maximum": policy.max_suppressed_findings,
+        "actual": suppressed_count,
+    }
+    if not suppressed_passed:
+        violations.append({
+            "code": "maximum_suppressed_findings",
+            "message": (
+                f"Report contains {suppressed_count} suppressed finding(s), above the maximum of "
+                f"{policy.max_suppressed_findings}."
+            ),
         })
 
     return {
