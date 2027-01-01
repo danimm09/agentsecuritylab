@@ -50,10 +50,6 @@ def build_capability_graph(context: ProjectContext) -> dict:
             seen_edges.add(key)
             edges.append({"source": source, "target": target, "relationship": relationship})
 
-    skill_roots = {
-        path.parent for path in context.files if path.name.lower() == "skill.md"
-    }
-
     for path in context.files:
         rel = context.relative(path)
         low = rel.lower()
