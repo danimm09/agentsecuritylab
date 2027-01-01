@@ -950,7 +950,7 @@ def test_benchmark_accepts_expected_incomplete_mcp_input(tmp_path):
             "target": "corpus/invalid-mcp",
             "expected_rules": ["ASL-MCP-001"],
             "expected_incomplete": True,
-            "expected_analyzer_errors": ["mcp-security"],
+            "expected_analyzer_errors": ["agent-permissions", "mcp-security"],
         }],
     }), encoding="utf-8")
 
